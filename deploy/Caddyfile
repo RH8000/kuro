@@ -1,0 +1,4 @@
+{$KURO_DOMAIN} {
+	# Kuro compresses what is worth it, and says itself how long everything may be kept.
+	reverse_proxy kuro:8420
+}

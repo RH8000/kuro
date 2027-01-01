@@ -1,0 +1,11 @@
+.git
+node_modules
+out
+dist
+release
+coverage
+tests
+**/*.log
+**/.env
+**/.env.*
+kuro-data

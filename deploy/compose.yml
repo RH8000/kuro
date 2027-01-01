@@ -1,0 +1,43 @@
+# Kuro behind Caddy, which gets a certificate for the domain by itself and renews it.
+#
+#   cp deploy/example.env deploy/.env     and fill it in
+#   docker compose -f deploy/compose.yml up -d --build
+#   docker compose -f deploy/compose.yml logs kuro     shows the code for /setup
+
+services:
+  kuro:
+    build: ..
+    restart: unless-stopped
+    environment:
+      KURO_PUBLIC_URL: https://${KURO_DOMAIN:?Write the domain into deploy/.env}
+      KURO_PROXIES: 1
+      KURO_ACCESS: ${KURO_ACCESS:-open}
+      KURO_REGISTRY_URL: ${KURO_REGISTRY_URL:-https://raw.githubusercontent.com/RH8000/kuro/main/sources.json}
+      KURO_WEBHOOK_SECRET: ${KURO_WEBHOOK_SECRET:-}
+      KURO_LANGUAGES: ${KURO_LANGUAGES:-en}
+      KURO_INDEX_SIZE: ${KURO_INDEX_SIZE:-2000}
+      KURO_CACHE_MB: ${KURO_CACHE_MB:-10240}
+      KURO_OPERATOR: ${KURO_OPERATOR:-}
+      KURO_CONTACT: ${KURO_CONTACT:-}
+    volumes:
+      - kuro:/data
+    stop_grace_period: 20s
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on:
+      - kuro
+    ports:
+      - '80:80'
+      - '443:443'
+      - '443:443/udp'
+    environment:
+      KURO_DOMAIN: ${KURO_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+
+volumes:
+  kuro:
+  certificates:
