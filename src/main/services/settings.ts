@@ -46,6 +46,8 @@ type ChangeListener = (next: Settings, previous: Settings) => void
 /** Preferences, custom themes and the local profile. */
 export class SettingsService {
   private readonly listeners = new Set<ChangeListener>()
+  /** What the person can't decide where Kuro runs. */
+  private fixed: SettingsPatch = {}
 
   private constructor(
     private readonly db: DbClient,
@@ -55,7 +57,7 @@ export class SettingsService {
     private person: Profile
   ) {}
 
-  static async load(db: DbClient, events: EventHub): Promise<SettingsService> {
+  static async load(db: DbClient, events: EventHub, fixed: SettingsPatch = {}): Promise<SettingsService> {
     const [settings, themes, stored] = await Promise.all([
       db.system.read('settings'),
       db.system.read('themes'),
@@ -73,7 +75,9 @@ export class SettingsService {
       createdAt: Date.now()
     }
     const profile = profileSchema.safeParse({ ...blank, ...(typeof stored === 'object' ? stored : null) })
-    return new SettingsService(db, events, normaliseSettings(settings), validThemes(themes), profile.success ? profile.data : blank)
+    const service = new SettingsService(db, events, mergeSettings(normaliseSettings(settings), fixed), validThemes(themes), profile.success ? profile.data : blank)
+    service.fixed = fixed
+    return service
   }
 
   get current(): Settings {
@@ -104,7 +108,7 @@ export class SettingsService {
   /** Accepts anything and keeps the parts that make sense. */
   async replace(input: unknown): Promise<Settings> {
     const previous = this.settings
-    const next = normaliseSettings(input)
+    const next = mergeSettings(normaliseSettings(input), this.fixed)
     if (JSON.stringify(next) === JSON.stringify(previous)) return previous
     this.settings = next
     await this.db.system.write('settings', next)

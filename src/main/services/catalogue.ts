@@ -66,7 +66,9 @@ export class CatalogueService {
         lastReadAt: null,
         addedAt: null,
         lastChapterAt: null,
-        ...overlays.get(id)
+        ...overlays.get(id),
+        // What a source has just said is newer than what the library remembers.
+        ...(item.coverage ? { availability: item.coverage.state } : {})
       }
     })
   }
@@ -187,7 +189,7 @@ export class CatalogueService {
 
   private refreshSoon(details: MangaDetails): void {
     if (details.isLocal) return
-    if (Date.now() - (details.chaptersCheckedAt ?? 0) < STALE_AFTER) return
+    if (Date.now() - (details.chaptersCheckedAt ?? 0) < (this.sources.find(details.sourceId)?.staleAfter ?? STALE_AFTER)) return
     this.refresh(details.id).catch((error: unknown) => log.warn('catalogue', 'background refresh failed', error))
   }
 

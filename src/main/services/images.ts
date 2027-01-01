@@ -7,7 +7,7 @@ import { createHash } from 'node:crypto'
 import { mkdir, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { AppError } from '@shared/errors'
-import { assetUrl, type CoverSize } from '@shared/ids'
+import { assetUrl, KURO_SOURCE, MANGADEX_SOURCE, type CoverSize } from '@shared/ids'
 import type { AppPaths } from '../core/paths'
 import type { DiskCache } from '../core/disk-cache'
 import { log } from '../core/log'
@@ -20,7 +20,7 @@ import type { ImageData } from '../sources/types'
 
 const WIDTHS: Record<Exclude<CoverSize, 'full'>, number> = { small: 256, medium: 512 }
 /** Sources whose covers come in several sizes already. */
-const SIZED_SOURCES = new Set(['mangadex'])
+const SIZED_SOURCES = new Set([MANGADEX_SOURCE, KURO_SOURCE])
 const ASSET_NAME = /^[a-z0-9-]{1,80}\.(?:webp|jpg|png|avif|gif|bmp)$/
 
 /** Ranks stored covers: the current artwork first, then the larger file. */
@@ -35,7 +35,9 @@ export class ImageService {
     private readonly paths: AppPaths,
     readonly cache: DiskCache,
     private readonly media: Media,
-    private readonly sources: SourceRegistry
+    private readonly sources: SourceRegistry,
+    /** Keeps the covers of the library for when there is no connection. */
+    private readonly keepsCovers = true
   ) {}
 
   // ─── Covers ───────────────────────────────────────────────────────────────
@@ -53,7 +55,7 @@ export class ImageService {
       const url = row.cover_url
       const load = () => this.fetchCover(row.source_id, url, size)
       const seen = `remote/${row.source_id}/${url}/${size}`
-      if (row.in_library !== 1) return this.cached(seen, load)
+      if (row.in_library !== 1 || !this.keepsCovers) return this.cached(seen, load)
       return this.kept(mangaId, row.cover_rev, size, async () => {
         // It may have been seen in search results moments ago.
         return (await this.cache.get(seen)) ?? load()

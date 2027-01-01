@@ -8,13 +8,10 @@ import { extname, join, resolve } from 'node:path'
 import { protocol, type Session } from 'electron'
 import { APP_HOST, APP_SCHEME, IMAGE_SCHEME } from '@shared/app-info'
 import { toAppError } from '@shared/errors'
-import type { CoverSize } from '@shared/ids'
-import type { ErrorCode } from '@shared/ipc'
 import type { LaunchState } from './core/launch'
 import { isInside } from './core/paths'
 import type { Kernel } from './kernel'
-import { PREVIEW_PREFIX } from './services/source-maker'
-import type { ImageData } from './sources/types'
+import { loadPicture, statusOf } from './services/pictures'
 
 export const APP_ORIGIN = `${APP_SCHEME}://${APP_HOST}`
 
@@ -84,20 +81,11 @@ export function serveApp(session: Session, root: string, look: () => LaunchState
   })
 }
 
-const STATUS: Partial<Record<ErrorCode, number>> = {
-  'not-found': 404,
-  blocked: 403,
-  invalid: 422,
-  unauthorised: 401,
-  'rate-limited': 429,
-  offline: 503,
-  unavailable: 502
-}
-
 export function serveImages(session: Session, ready: Promise<Kernel>): void {
   session.protocol.handle(IMAGE_SCHEME, async (request) => {
     try {
-      const { bytes, contentType } = await loadImage(await ready, new URL(request.url), request.signal)
+      const { host, pathname, searchParams } = new URL(request.url)
+      const { bytes, contentType } = await loadPicture(await ready, host, pathname, searchParams, request.signal)
       return new Response(bytes, {
         headers: {
           'Content-Type': contentType,
@@ -110,31 +98,9 @@ export function serveImages(session: Session, ready: Promise<Kernel>): void {
       const { code, message } = toAppError(error)
       // The text is what the reader shows on a page that would not load.
       return new Response(message, {
-        status: STATUS[code] ?? 500,
+        status: statusOf(code),
         headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }
       })
     }
   })
-}
-
-export async function loadImage(kernel: Kernel, url: URL, signal?: AbortSignal): Promise<ImageData> {
-  const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent)
-  const wanted = url.searchParams.get('s')
-  const size: CoverSize = wanted === 'small' || wanted === 'full' ? wanted : 'medium'
-  switch (url.host) {
-    case 'cover':
-      return kernel.images.cover(parts[0] ?? '', size)
-    case 'remote':
-      return kernel.images.remote(parts[0] ?? '', url.searchParams.get('u') ?? '', size)
-    case 'page':
-      return kernel.reader.page(parts[0] ?? '', Number.parseInt(parts[1] ?? '', 10), signal)
-    case 'asset':
-      return kernel.images.asset(parts[0] ?? '')
-    case 'banner':
-      return kernel.images.banner(url.searchParams.get('u') ?? '', (address) => kernel.anilist.bannerImage(address))
-    case 'preview':
-      return parts[0]?.startsWith(PREVIEW_PREFIX) ? kernel.sourceMaker.preview(parts[0]) : kernel.local.preview(parts[0] ?? '')
-    default:
-      throw new Error('Unknown picture address.')
-  }
 }

@@ -22,10 +22,8 @@ import type { SourceRegistry } from '../sources/registry'
 import type { ImageData, OpenChapter } from '../sources/types'
 import type { SettingsService } from './settings'
 
-interface Handle {
+interface Handle extends OpenChapter {
   origin: ReaderPayload['origin']
-  pageCount: number
-  page(index: number, signal?: AbortSignal): Promise<ImageData>
 }
 
 /** The website of the publisher shows the chapter, so Kuro never sees its pages. */
@@ -49,7 +47,7 @@ const MAX_HANDLES = 6
 /** The interface reports every few seconds, so anything longer than this is a mistake. */
 const MAX_TICK_MS = 5 * 60_000
 /** These say which of their series are long strips. */
-const KNOW_STRIPS: ReadonlySet<SourceType | undefined> = new Set<SourceType>(['mangadex', 'peppercarrot', 'gaia', 'ndl'])
+const KNOW_STRIPS: ReadonlySet<SourceType | undefined> = new Set<SourceType>(['mangadex', 'peppercarrot', 'gaia', 'ndl', 'kuro'])
 /** How long opening a series for the first time may wait to see what its pages look like. */
 const FIRST_LOOK_MS = 2500
 
@@ -98,7 +96,7 @@ export class ReaderService {
     if (!official && chapter.pageCount !== handle.pageCount) await this.db.chapters.setPageCount(chapterId, handle.pageCount)
 
     const longStrip = official ? manga.longStrip : await this.isLongStrip(manga, stored, handle)
-    const revision = this.revisions.get(chapterId) ?? 0
+    const addressOf = this.addresses(chapterId, handle)
     const payload: ReaderPayload = {
       manga: {
         id: manga.id,
@@ -118,13 +116,13 @@ export class ReaderService {
       chapters: await this.db.chapters.list(manga.id, [chapter.language], manga.volumeOrder),
       pages: Array.from({ length: handle.pageCount }, (_, index) => ({
         index,
-        url: pageUrl(chapterId, index, revision),
-        width: stored.pageSizes[index]?.[0] ?? null,
-        height: stored.pageSizes[index]?.[1] ?? null
+        url: addressOf(index),
+        width: (stored.pageSizes[index] ?? handle.sizes?.[index])?.[0] ?? null,
+        height: (stored.pageSizes[index] ?? handle.sizes?.[index])?.[1] ?? null
       })),
       bookmarks: await this.db.activity.pageBookmarks(chapterId),
       origin: handle.origin,
-      credit: this.credit(chapter, handle.origin)
+      credit: handle.credit ?? this.credit(chapter, handle.origin)
     }
     // Someone who skips ahead quickly is reading the last chapter they asked for.
     if (opening !== this.openings) return payload
@@ -240,6 +238,8 @@ export class ReaderService {
   }
 
   private async openOnline(chapterId: string, stored: StoredChapter): Promise<Handle> {
+    const adapter = this.sources.get(splitId(chapterId).sourceId)
+    if (adapter.keepsPages) return { ...(await adapter.openChapter(stored.key, this.settings.current.reader.quality)), origin: 'online' }
     const pages = this.onlinePages(chapterId, stored)
     // A chapter read before can start from the cache, even without a connection.
     let count = stored.chapter.pageCount ?? 0
@@ -315,11 +315,18 @@ export class ReaderService {
   /** Forgets what is known about some pages, so the next request for them starts from scratch. */
   async retryPages(chapterId: string, indexes: number[]): Promise<string[]> {
     const { quality } = this.settings.current.reader
-    for (const index of indexes) await this.cache.delete(`page/${chapterId}/${quality}/${index}`)
+    const before = await this.handles.get(chapterId)?.catch(() => null)
+    if (before?.forget) await before.forget(indexes)
+    else for (const index of indexes) await this.cache.delete(`page/${chapterId}/${quality}/${index}`)
     this.handles.delete(chapterId)
-    const revision = (this.revisions.get(chapterId) ?? 0) + 1
-    this.revisions.set(chapterId, revision)
-    return indexes.map((index) => pageUrl(chapterId, index, revision))
+    this.revisions.set(chapterId, (this.revisions.get(chapterId) ?? 0) + 1)
+    return indexes.map(this.addresses(chapterId, before?.version ? await this.handle(chapterId) : null))
+  }
+
+  /** Where the interface finds the pages. The same address never stands for two different pictures. */
+  private addresses(chapterId: string, handle: Handle | null): (index: number) => string {
+    const revision = this.revisions.get(chapterId) ?? 0
+    return (index) => pageUrl(chapterId, index, handle?.version ? `${revision}-${handle.version}` : revision)
   }
 
   /** Gives up open chapters, for example when the picture quality changes or files are deleted. */

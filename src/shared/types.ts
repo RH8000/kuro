@@ -97,7 +97,8 @@ export interface SourceChapter {
   unavailable?: boolean
 }
 
-export type SourceType = 'mangadex' | 'peppercarrot' | 'gaia' | 'ndl' | 'opds' | 'web' | 'local'
+/** `kuro` is the catalogue that everyone on the website shares, put together from all the others. */
+export type SourceType = 'mangadex' | 'peppercarrot' | 'gaia' | 'ndl' | 'opds' | 'web' | 'local' | 'kuro'
 
 export type Capability =
   | 'search'

@@ -33,6 +33,8 @@ export interface RegistryOptions {
   web: Web
   /** Folder for catalogue files that cannot be streamed. */
   files: string
+  /** Takes the place of the sources that come with Kuro. */
+  adapters?: SourceAdapter[]
   mangadex?: MangaDexOptions
   peppercarrotBase?: string
   gaiaBase?: string
@@ -68,7 +70,7 @@ export class SourceRegistry {
 
   static async create(options: RegistryOptions): Promise<SourceRegistry> {
     const registry = new SourceRegistry(options)
-    const builtIn: SourceAdapter[] = [
+    const builtIn: SourceAdapter[] = options.adapters ?? [
       new MangaDexSource(options.context, options.mangadex),
       new PepperCarrotSource(options.context, options.peppercarrotBase),
       new GaiaSource(options.context, options.gaiaBase),
@@ -77,7 +79,7 @@ export class SourceRegistry {
     ]
     for (const adapter of builtIn) {
       registry.adapters.set(adapter.id, adapter)
-      await options.db.system.ensureSource(adapter.id, adapter.type, adapter.name, adapter.type === 'mangadex')
+      await options.db.system.ensureSource(adapter.id, adapter.type, adapter.name, adapter === builtIn[0])
     }
     await registry.reload()
     return registry

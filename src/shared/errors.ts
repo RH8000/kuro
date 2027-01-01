@@ -21,8 +21,8 @@ export function isAbort(error: unknown): boolean {
 
 const FILE_ERRORS: Record<string, string> = {
   ENOSPC: 'The drive is full.',
-  EACCES: 'Windows did not let Kuro use that file or folder.',
-  EPERM: 'Windows did not let Kuro use that file or folder.',
+  EACCES: 'Kuro isn’t allowed to use that file or folder.',
+  EPERM: 'Kuro isn’t allowed to use that file or folder.',
   EBUSY: 'Another app is using that file.',
   ENOENT: 'A file or folder could not be found.',
   EROFS: 'That drive cannot be written to.'

@@ -23,6 +23,14 @@ export interface ImageData {
 export interface OpenChapter {
   pageCount: number
   page(index: number, signal?: AbortSignal): Promise<ImageData>
+  /** Tells its pages from those of another place the same chapter can come from. */
+  version?: string
+  /** Who to thank for them, where that depends on the place. */
+  credit?: string
+  /** What is known of their shapes already. */
+  sizes?: ([width: number, height: number] | null)[]
+  /** Some pages couldn't be shown, so the next look at them has to start from scratch. */
+  forget?(indexes: number[]): Promise<void>
 }
 
 export interface UrlMatch {
@@ -49,6 +57,10 @@ export interface SourceAdapter {
   readonly attribution: string | null
   readonly capabilities: Capability[]
   readonly languages: string[]
+  /** Remembers the pages it hands out by itself. */
+  readonly keepsPages?: boolean
+  /** How long its lists of chapters stay good, in milliseconds, if that isn't the usual time. */
+  readonly staleAfter?: number
 
   /** Throws when the provider cannot be used right now. */
   check(signal?: AbortSignal): Promise<void>

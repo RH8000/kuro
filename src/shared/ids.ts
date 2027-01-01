@@ -16,6 +16,8 @@ export const MANGADEX_SOURCE = 'mangadex'
 export const PEPPERCARROT_SOURCE = 'peppercarrot'
 export const GAIA_SOURCE = 'gaia'
 export const NDL_SOURCE = 'ndl'
+/** The catalogue of the website, which brings all sources together. */
+export const KURO_SOURCE = 'kuro'
 /** A source that is only being tried out. */
 export const TRIAL_SOURCE = 'trial'
 
@@ -41,7 +43,7 @@ export function previewUrl(token: string): string {
   return `${IMAGE_SCHEME}://preview/${encodeURIComponent(token)}?v=1`
 }
 
-export function pageUrl(chapterId: string, index: number, revision = 0): string {
+export function pageUrl(chapterId: string, index: number, revision: number | string = 0): string {
   return `${IMAGE_SCHEME}://page/${encodeURIComponent(chapterId)}/${index}?r=${revision}`
 }
 
