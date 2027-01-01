@@ -19,5 +19,8 @@ const subscribe = (change: () => void) => {
 /** Whether there is so little room that the sidebar becomes a bar along the bottom. The app's window never gets that narrow. */
 export const useCompact = (): boolean => useSyncExternalStore(subscribe, () => phone.matches)
 
+/** Whether the window can cover the whole screen. iPhones can't do that, except for websites on the Home Screen. */
+export const canFillScreen = (): boolean => !isWeb || document.fullscreenEnabled === true
+
 /** Whether fingers are all there is to point with. */
 export const isTouch = (): boolean => window.matchMedia('(hover: none)').matches

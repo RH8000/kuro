@@ -10,6 +10,8 @@ export type PageLayout = 'single' | 'double' | 'auto'
 export type WidePageMode = 'spread' | 'split' | 'fit'
 export type FitMode = 'screen' | 'width' | 'height' | 'original'
 export type ImageQuality = 'original' | 'saver'
+/** How one page gives way to the next. */
+export type TurnAnimation = 'slide' | 'fade' | 'none'
 export type ReducedMotion = 'system' | 'on' | 'off'
 export type FontChoice = 'geist' | 'inter' | 'system'
 export type ContentFilter = 'safe' | 'teen'
@@ -107,6 +109,11 @@ export interface Settings {
     preloadPages: number
     quality: ImageQuality
     keepAwake: boolean
+    turnAnimation: TurnAnimation
+    /** Immersion Mode: nothing but the page, until the controls are asked for. Stays as it was left. */
+    immersion: boolean
+    immersionFullscreen: boolean
+    immersionBackground: string
   }
   library: {
     view: 'grid' | 'list'
@@ -249,7 +256,11 @@ export const DEFAULT_READER: Settings['reader'] = {
   autoNextDelay: 4,
   preloadPages: 4,
   quality: 'original',
-  keepAwake: true
+  keepAwake: true,
+  turnAnimation: 'slide',
+  immersion: false,
+  immersionFullscreen: true,
+  immersionBackground: '#000000'
 }
 
 /** Reader options that may be overridden for a single series. */

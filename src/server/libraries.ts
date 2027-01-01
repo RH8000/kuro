@@ -19,6 +19,7 @@ import type { Web } from '@main/web/client'
 import { AppError } from '@shared/errors'
 import { KURO_SOURCE, splitId } from '@shared/ids'
 import type { SettingsPatch } from '@shared/settings'
+import { WEB_SHORTCUTS } from '@shared/shortcuts'
 import type { MangaCard } from '@shared/types'
 import { readerOf } from './catalogue/source'
 import type { Engine } from './engine'
@@ -42,6 +43,9 @@ const FIXED: SettingsPatch = {
   integrations: { discord: { enabled: false, clientId: '', showTitle: true, showChapter: true, showElapsed: true } },
   backup: { automatic: false, directory: null }
 }
+
+/** Browsers need some of the usual keys for themselves. */
+const DEFAULTS: SettingsPatch = { shortcuts: WEB_SHORTCUTS }
 
 /** There is nothing on a server that would have to be kept in this way. */
 const NO_CIPHER: Cipher = {
@@ -80,6 +84,24 @@ export interface LibrariesOptions {
   maxBytes: number
   /** Whether there still is somebody it belongs to. */
   isKnown: (userId: string) => boolean
+}
+
+/**
+ * Somebody followed a link to a chapter of a title their library has never seen, or that came out since it
+ * last looked. Says whether the chapter is there now.
+ */
+async function bring({ catalogue, db }: Kernel, chapterId: string): Promise<boolean> {
+  const end = chapterId.lastIndexOf('/')
+  if (end < 0 || splitId(chapterId).sourceId !== KURO_SOURCE || (await db.chapters.get(chapterId))) return false
+  const id = chapterId.slice(0, end)
+  const { availableLanguages, selectedLanguages } = await catalogue.open(id)
+  if (await db.chapters.get(chapterId)) return true
+  const [language] = availableLanguages.filter((entry) => chapterId.startsWith(`${entry}-`, end + 1)).toSorted((a, b) => b.length - a.length)
+  if (!language) return false
+  // Whoever sent the link may read in another language.
+  if (selectedLanguages.includes(language)) await catalogue.syncChapters(id)
+  else await catalogue.setLanguages(id, [...selectedLanguages, language])
+  return (await db.chapters.get(chapterId)) !== null
 }
 
 export class Libraries {
@@ -140,7 +162,7 @@ export class Libraries {
         cipher: NO_CIPHER,
         openBrowser: () => Promise.reject(new Error('There is no browser on a server.')),
         isOnline: () => true,
-        shared: { sources: (context) => [engine.source(context)], cache, banners: { banners: async () => new Map() }, fixed: FIXED }
+        shared: { sources: (context) => [engine.source(context)], cache, banners: { banners: async () => new Map() }, fixed: FIXED, defaults: DEFAULTS }
       })
       await kernel.start()
       return {
@@ -262,6 +284,14 @@ export class Libraries {
           recentlyAdded: current(home.recentlyAdded),
           favourites: current(home.favourites),
           newChapters: home.newChapters.map((entry, index) => ({ ...entry, manga: news[index]! }))
+        }
+      },
+      'reader.open': async (input) => {
+        try {
+          return await handlers['reader.open'](input)
+        } catch (error) {
+          if (!(error instanceof AppError) || error.code !== 'not-found' || !(await bring(kernel, input.chapterId))) throw error
+          return handlers['reader.open'](input)
         }
       },
       'manga.get': async (input) => current([await handlers['manga.get'](input)])[0]!,

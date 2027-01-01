@@ -27,6 +27,7 @@
     "lint": "oxlint",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:web": "npm run build:web && vitest run --config tests/web/vitest.config.ts",
     "test:e2e": "npm run build:fast && vitest run --config tests/e2e/vitest.config.ts",
     "test:release": "vitest run --config tests/acceptance/vitest.config.ts",
     "brand": "node scripts/brand/build-brand.mjs",

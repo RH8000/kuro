@@ -4,6 +4,7 @@ import { cn } from '@/lib/cn'
 import { navigation } from '@/lib/navigation'
 import { FIT_MODES, isStrip, PAGE_LAYOUTS, READER_BACKGROUNDS, READER_MODES, WIDE_PAGES } from '@/lib/reader-options'
 import { ColorField, Swatches } from '@/pages/settings/parts'
+import { adjustSettings } from '@/lib/settings'
 import { Button, IconButton } from '@/ui/Button'
 import { Segmented, Slider, Switch } from '@/ui/Controls'
 import { nextZoom, type ReaderOptions, type Scope } from './options'
@@ -31,9 +32,11 @@ const Block = ({ label, children }: { label: string; children: ReactNode }) => (
 )
 
 /** How pages look, changed while looking at them. */
-export function SettingsPanel({ options, onZoom }: { options: ReaderOptions; onZoom: (zoom: number) => void }) {
+export function SettingsPanel({ options, immersion, onZoom }: { options: ReaderOptions; immersion: boolean; onZoom: (zoom: number) => void }) {
   const { values, scope, setScope, customised, change, reset } = options
   const strip = isStrip(values.mode)
+  // Immersion Mode has one of its own, for every series.
+  const setBackground = (background: string) => (immersion ? adjustSettings({ reader: { immersionBackground: background } }) : change({ background }))
   const picture = { brightness: 100, contrast: 100, grayscale: false }
   const adjusted = values.brightness !== 100 || values.contrast !== 100 || values.grayscale
 
@@ -127,10 +130,10 @@ export function SettingsPanel({ options, onZoom }: { options: ReaderOptions; onZ
               Back to the original picture
             </Button>
           )}
-          <Block label="Background">
+          <Block label={immersion ? 'Background in Immersion Mode' : 'Background'}>
             <div className="flex items-center justify-between gap-3">
-              <Swatches label="Background" colors={READER_BACKGROUNDS} value={values.background} onChange={(background) => change({ background })} />
-              <ColorField label="Background" value={values.background} onChange={(background) => change({ background })} />
+              <Swatches label="Background" colors={READER_BACKGROUNDS} value={values.background} onChange={setBackground} />
+              <ColorField label="Background" value={values.background} onChange={setBackground} />
             </div>
           </Block>
         </section>

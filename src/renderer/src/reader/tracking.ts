@@ -77,6 +77,8 @@ interface Tracking {
   onReport: (report: PlaceReport) => void
   /** Saves the place now instead of in a moment. */
   save: () => Promise<void>
+  /** Somebody goes on after the last page, so the chapter is done if that page has been seen. */
+  pass: () => void
   /** The exact place, for laying the pages out: at first, and again when they are shown in a different way. */
   place: () => Beginning
 }
@@ -114,6 +116,19 @@ export function useTracking({ chapter, pages }: ReaderPayload, session: ReadingS
     }
   }, [chapter.id, pages.length])
 
+  const finish = useCallback(() => {
+    const { current } = state
+    if (current.finished || !decoded(pages.length - 1)) return
+    current.finished = true
+    session.finishChapter()
+    note()
+    void save()
+  }, [decoded, pages.length, note, save, session])
+
+  const pass = useCallback(() => {
+    if (state.current.view?.complete) finish()
+  }, [finish])
+
   // A reserved rectangle, a spinner and an error message are not readable pages. Recheck
   // the current view when an image arrives even if its size was known from a previous visit.
   const measure = useCallback(() => {
@@ -125,19 +140,12 @@ export function useTracking({ chapter, pages }: ReaderPayload, session: ReadingS
     const visible = present && !view.ended ? view.visible.filter(decoded) : []
     session.setPresent(visible.length > 0)
     session.showPages(visible)
-    const finish = () => {
-      if (current.finished || !decoded(pages.length - 1)) return
-      current.finished = true
-      session.finishChapter()
-      note()
-      void save()
-    }
     if (!present || !view.complete || !decoded(pages.length - 1) || current.finished) {
       clearTimeout(current.settling)
       current.settling = undefined
     } else if (view.ended) finish()
     else if (current.canFinish) current.settling ??= setTimeout(finish, SETTLE_MS)
-  }, [decoded, leaving, pages.length, note, save, session])
+  }, [decoded, leaving, pages.length, finish, session])
 
   const onReport = useCallback((view: PlaceReport) => {
     const { current } = state
@@ -175,5 +183,5 @@ export function useTracking({ chapter, pages }: ReaderPayload, session: ReadingS
     }
   }, [session, save, chapter.id, pages.length])
 
-  return { shown, onReport, save, place: useCallback(() => state.current.place, []) }
+  return { shown, onReport, save, pass, place: useCallback(() => state.current.place, []) }
 }

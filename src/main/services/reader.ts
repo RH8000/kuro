@@ -75,8 +75,9 @@ export class ReaderService {
 
   // ─── Opening ──────────────────────────────────────────────────────────────
 
-  async open(chapterId: string): Promise<ReaderPayload> {
-    const opening = ++this.openings
+  /** `ahead` only looks at a chapter that will probably be opened next, which leaves no traces. */
+  async open(chapterId: string, ahead = false): Promise<ReaderPayload> {
+    const opening = ahead ? -1 : ++this.openings
     const stored = await this.db.chapters.get(chapterId)
     if (!stored) throw new AppError('not-found', 'That chapter is no longer in the list. Update the chapters and try again.')
     const { chapter } = stored
@@ -87,7 +88,7 @@ export class ReaderService {
       handle = await this.handle(chapterId, stored)
     }
     let manga = (await this.db.manga.details(chapter.mangaId))!
-    if (this.settings.current.library.addOnRead && !manga.inLibrary && !this.settings.current.privacy.privateMode) {
+    if (!ahead && this.settings.current.library.addOnRead && !manga.inLibrary && !this.settings.current.privacy.privateMode) {
       await this.db.manga.add(manga.id, this.settings.current.library.addStatus)
       manga = (await this.db.manga.details(chapter.mangaId))!
       this.events.changed(['library', 'manga'], [manga.id])

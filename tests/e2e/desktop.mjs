@@ -140,7 +140,9 @@ export async function watchBrowser(app) {
 }
 
 export async function showControls(page) {
-  await page.mouse.move(240, 26)
+  // Coming from somewhere else, so that it counts as a movement.
+  await page.mouse.move(60, 300)
+  await page.mouse.move(20, 320, { steps: 3 })
   await button(page, 'Reader settings').waitFor()
 }
 
@@ -149,7 +151,7 @@ export async function mode(page, name) {
   await button(page, /^Reading direction:/).click()
   await page.getByRole('menuitem').filter({ hasText: name }).click()
   await page.getByRole('menu').waitFor({ state: 'hidden' })
-  await page.locator(`header button[aria-label="Reading direction: ${name}"]`).waitFor()
+  await page.locator(`[data-hud] button[aria-label="Reading direction: ${name}"]`).waitFor()
 }
 
 export async function readerSetting(page, label) {

@@ -1,11 +1,11 @@
 import { Plus, RotateCcw, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { comboFromEvent, comboLabels, DEFAULT_SHORTCUTS, findConflicts, SHORTCUTS, type ShortcutDefinition, type ShortcutMap, type ShortcutScope } from '@shared/shortcuts'
+import { comboFromEvent, comboLabels, findConflicts, SHORTCUTS, type ShortcutDefinition, type ShortcutMap, type ShortcutScope } from '@shared/shortcuts'
 import { call } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { confirm } from '@/lib/dialogs'
 import { updateSettings, usePreferences, useSection } from '@/lib/settings'
-import { recording } from '@/lib/shortcuts'
+import { originalShortcuts, recording } from '@/lib/shortcuts'
 import { attempt } from '@/lib/toast'
 import { Button, IconButton } from '@/ui/Button'
 import { Keys } from '@/ui/Tooltip'
@@ -22,7 +22,7 @@ export function Shortcuts() {
   const shortcuts = useSection('shortcuts')
   /** The action waiting for a key press, and a combination that turned out to be taken. */
   const [listening, setListening] = useState<{ id: ShortcutDefinition['id']; taken: { combo: string; by: ShortcutDefinition[] } | null } | null>(null)
-  const changed = SHORTCUTS.some(({ id }) => shortcuts[id].join() !== DEFAULT_SHORTCUTS[id].join())
+  const changed = SHORTCUTS.some(({ id }) => shortcuts[id].join() !== originalShortcuts[id].join())
 
   const assign = (id: ShortcutDefinition['id'], combo: string, takeFrom: ShortcutDefinition[] = []) => {
     const next: Partial<ShortcutMap> = { [id]: [...shortcuts[id].filter((entry) => entry !== combo), combo].slice(-MAX_COMBOS) }
@@ -78,7 +78,7 @@ export function Shortcuts() {
         const { id, label } = shortcut
         const combos = shortcuts[id]
         const isListening = listening?.id === id
-        const isDefault = combos.join() === DEFAULT_SHORTCUTS[id].join()
+        const isDefault = combos.join() === originalShortcuts[id].join()
         return (
           <Row key={id} label={label} hint={shortcut.description} keywords={`key ${combos.join(' ')}`}>
             {isListening && listening.taken ? (
@@ -87,7 +87,7 @@ export function Shortcuts() {
               <Listener onCancel={() => setListening(null)} />
             ) : (
               <>
-                {!isDefault && <IconButton icon={RotateCcw} label="Restore the original" size="sm" onClick={() => void updateSettings({ shortcuts: { [id]: DEFAULT_SHORTCUTS[id] } })} />}
+                {!isDefault && <IconButton icon={RotateCcw} label="Restore the original" size="sm" onClick={() => void updateSettings({ shortcuts: { [id]: originalShortcuts[id] } })} />}
                 {combos.length === 0 && <span className="text-[0.8125rem] text-faint">Not set</span>}
                 {combos.map((combo) => (
                   <Combo key={combo} combo={combo} onRemove={() => void updateSettings({ shortcuts: { [id]: combos.filter((entry) => entry !== combo) } })} />

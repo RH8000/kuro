@@ -6,7 +6,7 @@ import { splitId } from '@shared/ids'
 import { catalogueAddress, OPDS_SERVERS, separateKey, serverOf } from '@shared/opds-servers'
 import { DEFAULT_SETTINGS, HOME_SECTIONS, mergeSettings } from '@shared/settings'
 import { normaliseSettings } from '@shared/settings-schema'
-import { comboFromEvent, DEFAULT_SHORTCUTS, findConflicts, matchesShortcut, passesWebsite, type KeyPress, type ShortcutId } from '@shared/shortcuts'
+import { comboFromEvent, DEFAULT_SHORTCUTS, findConflicts, matchesShortcut, passesWebsite, WEB_SHORTCUTS, type KeyPress, type ShortcutId } from '@shared/shortcuts'
 import { buildSpreads, spreadIndexOf } from '@shared/spreads'
 import { BUILT_IN_THEMES, contrastRatio, resolveTheme, themeVariables } from '@shared/themes'
 import { chooseTitle } from '@shared/titles'
@@ -227,6 +227,11 @@ describe('shortcuts', () => {
     expect(matchesShortcut(press('0', 'Digit0'), DEFAULT_SHORTCUTS.zoomReset)).toBe(true)
   })
 
+  it('leave browsers the keys they need for themselves', () => {
+    const taken = ['Ctrl+N', 'Ctrl+T', 'Ctrl+W', 'Ctrl+P', 'Ctrl+F', 'Ctrl+D', 'Ctrl+L', 'Ctrl+Plus', 'Ctrl+Minus', 'Ctrl+0']
+    expect(Object.values(WEB_SHORTCUTS).flat().filter((combo) => taken.includes(combo))).toEqual([])
+  })
+
   it('ignores lone modifiers and normalises digits', () => {
     expect(comboFromEvent(press('Shift', 'ShiftLeft', { shiftKey: true }))).toBeNull()
     expect(comboFromEvent(press('!', 'Digit1', { shiftKey: true }))).toBe('Shift+1')
@@ -237,6 +242,9 @@ describe('shortcuts', () => {
       for (const combo of combos) {
         expect(findConflicts(DEFAULT_SHORTCUTS, id as keyof typeof DEFAULT_SHORTCUTS, combo)).toEqual([])
       }
+    }
+    for (const [id, combos] of Object.entries(WEB_SHORTCUTS)) {
+      for (const combo of combos) expect(findConflicts(WEB_SHORTCUTS, id as ShortcutId, combo), combo).toEqual([])
     }
     expect(findConflicts(DEFAULT_SHORTCUTS, 'nextChapter', 'P').map((entry) => entry.id)).toEqual(['previousChapter'])
   })

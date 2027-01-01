@@ -142,6 +142,8 @@
   /** Covers in a row that is moved sideways. */
   --k-shelf: var(--k-cover);
   --k-topbar: calc(56px + env(safe-area-inset-top, 0px));
+  /** The reader's controls below a page. */
+  --k-hudbar: calc(56px + env(safe-area-inset-bottom, 0px));
   /** What lies over the end of a page on phones. */
   --k-bottombar: 0px;
   /** Room at the sides of a page. */

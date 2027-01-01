@@ -4,7 +4,7 @@ import { fitSpread, slotSize, type FittedSpread } from '@shared/page-layout'
 import { buildSpreads, resolveLayout, type PageSize, type Slot, type Spread } from '@shared/spreads'
 import { cn } from '@/lib/cn'
 import { PageImage } from './PageImage'
-import { useGlide, usePreload, type Point, type StageProps } from './stage'
+import { closingArt, useGlide, usePreload, type Point, type StageProps } from './stage'
 
 /** A page and, when it was split, which half of it. */
 interface At {
@@ -35,9 +35,11 @@ const TURN: Variants = {
 }
 
 const TRAVEL = 34
+/** What the variants are told: where the new page comes from, and how long the change may take. */
+const AT_ONCE = { duration: 0 }
 
 /** One screen at a time: single pages, or two side by side like an open book. */
-export function Paged({ ref, urls, sizes, options, viewport, pixelRatio, begin, smooth, preload, filter, endScreen, onReport, onEdge, onSize, onFailed, onRetry }: StageProps) {
+export function Paged({ ref, urls, sizes, options, viewport, pixelRatio, begin, smooth, preload, filter, endScreen, animation, seamless, onReport, onArt, onTurned, onEdge, onSize, onFailed, onRetry }: StageProps) {
   const { mode, layout, coverAlone, widePages, fit, zoom } = options
   const rightToLeft = mode === 'rtl'
   const count = urls.length
@@ -82,6 +84,10 @@ export function Paged({ ref, urls, sizes, options, viewport, pixelRatio, begin, 
   }, [spread, count, preload])
   usePreload(urls, nearby, onSize)
 
+  useLayoutEffect(() => {
+    onArt(fitted ? { width: Math.min(fitted.width, viewport.width), height: Math.min(fitted.height, viewport.height) } : closingArt(viewport))
+  }, [fitted, viewport, onArt])
+
   const report = useCallback(() => {
     if (!spread || !fitted) {
       onReport({ place: { page: count - 1, offset: 0 }, from: count - 1, to: count - 1, visible: [], complete: true, ended: true })
@@ -107,13 +113,14 @@ export function Paged({ ref, urls, sizes, options, viewport, pixelRatio, begin, 
     const slot = target?.slots[0]
     setAt(slot ? { page: slot.page, half: isSplit(target!) && spreads[next - 1]?.slots[0]!.page === slot.page ? 1 : 0 } : null)
     setCorner(direction < 0 ? { x: 'end', y: 'end' } : { x: 'start', y: 'start' })
-    const travel = direction * TRAVEL
+    const travel = animation === 'slide' ? direction * TRAVEL : 0
     setShift(mode === 'vertical' ? [0, travel] : [rightToLeft ? -travel : travel, 0])
+    if (next !== index) onTurned()
   }
 
   const turn = (direction: 1 | -1) => {
     const next = index + direction
-    if (next < 0 || next > spreads.length) onEdge(direction)
+    if (next < 0 || next > spreads.length || (seamless && next === spreads.length)) onEdge(direction)
     else show(next, direction)
   }
 
@@ -155,7 +162,7 @@ export function Paged({ ref, urls, sizes, options, viewport, pixelRatio, begin, 
 
   return (
     <AnimatePresence initial={false} custom={shift}>
-      <motion.div key={key} custom={shift} variants={TURN} initial="enter" animate="here" exit="leave" transition={{ duration: 0.15, ease: 'easeOut' }} className="absolute inset-0">
+      <motion.div key={key} custom={shift} variants={TURN} initial="enter" animate="here" exit={animation === 'none' ? { opacity: 0, transition: AT_ONCE } : 'leave'} transition={animation === 'none' ? AT_ONCE : { duration: 0.15, ease: 'easeOut' }} className="absolute inset-0">
         {spread && fitted ? (
           <Panel
             panels={panels}

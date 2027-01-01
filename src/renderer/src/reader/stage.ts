@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, type ReactNode, type Ref } from 'react'
 import type { Place } from '@shared/page-layout'
-import type { ReaderSettings } from '@shared/settings'
+import type { ReaderSettings, TurnAnimation } from '@shared/settings'
 import type { PageSize } from '@shared/spreads'
 
 export interface Point {
@@ -54,6 +54,9 @@ export interface StageProps {
   urls: readonly string[]
   sizes: readonly (PageSize | null)[]
   options: ReaderSettings
+  animation: TurnAnimation
+  /** Goes straight on to the next chapter, without a closing screen in between. */
+  seamless: boolean
   viewport: PageSize
   pixelRatio: number
   /** Asked once, when the pages are laid out for the first time. */
@@ -64,12 +67,19 @@ export interface StageProps {
   filter: string | undefined
   endScreen: ReactNode
   onReport: (report: PlaceReport) => void
+  /** How much of the window the page takes up, which is always around its middle. */
+  onArt: (size: PageSize) => void
+  /** A different page is showing, because someone turned to it. */
+  onTurned: () => void
   /** Someone tried to go past the beginning or the closing screen. */
   onEdge: (direction: 1 | -1) => void
   onSize: (index: number, size: PageSize) => void
   onFailed: (index: number) => void
   onRetry: (index: number) => void
 }
+
+/** What the closing screen needs to be clear of: its panel, not the empty space around it. */
+export const closingArt = ({ width, height }: PageSize): PageSize => ({ width: Math.min(width, 496), height: Math.max(1, height - 144) })
 
 /** Fetches pictures before they are shown, and keeps them in memory while they are near. */
 export function usePreload(urls: readonly string[], indexes: readonly number[], onSize: StageProps['onSize']): void {

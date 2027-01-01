@@ -325,7 +325,7 @@ export function createHandlers(kernel: Kernel, shell: Shell): Handlers {
     },
 
     // ─── Reader ───────────────────────────────────────────────────────────────
-    'reader.open': ({ chapterId }) => reader.open(chapterId),
+    'reader.open': ({ chapterId, ahead }) => reader.open(chapterId, ahead),
     'reader.progress': (update) => reader.progress(update),
     'reader.tick': (tick) => reader.tick(tick),
     'reader.retryPages': ({ chapterId, pages }) => reader.retryPages(chapterId, pages),

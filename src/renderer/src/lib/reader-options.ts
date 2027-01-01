@@ -1,7 +1,7 @@
 /** The reader's choices with their names, shared by Settings and the panel inside the reader. */
 
-import { ArrowDown, ArrowLeft, ArrowRight, GalleryVertical, ScrollText, type LucideIcon } from 'lucide-react'
-import type { FitMode, ImageQuality, PageLayout, ReaderMode, WidePageMode } from '@shared/settings'
+import { ChevronsDown, ChevronsLeft, ChevronsRight, GalleryVertical, ScrollText, type LucideIcon } from 'lucide-react'
+import type { FitMode, ImageQuality, PageLayout, ReaderMode, TurnAnimation, WidePageMode } from '@shared/settings'
 
 interface Choice<T extends string> {
   value: T
@@ -10,9 +10,9 @@ interface Choice<T extends string> {
 }
 
 export const READER_MODES: (Choice<ReaderMode> & { icon: LucideIcon; short: string })[] = [
-  { value: 'rtl', label: 'Right to left', short: 'Manga', hint: 'Manga', icon: ArrowLeft },
-  { value: 'ltr', label: 'Left to right', short: 'Comic', hint: 'Western comics', icon: ArrowRight },
-  { value: 'vertical', label: 'Top to bottom', short: 'Vertical', hint: 'One page at a time', icon: ArrowDown },
+  { value: 'rtl', label: 'Right to left', short: 'Manga', hint: 'Manga', icon: ChevronsLeft },
+  { value: 'ltr', label: 'Left to right', short: 'Comic', hint: 'Western comics', icon: ChevronsRight },
+  { value: 'vertical', label: 'Top to bottom', short: 'Vertical', hint: 'One page at a time', icon: ChevronsDown },
   { value: 'continuous', label: 'Continuous', short: 'Scroll', hint: 'Pages with gaps', icon: GalleryVertical },
   { value: 'webtoon', label: 'Webtoon', short: 'Webtoon', hint: 'One long strip', icon: ScrollText }
 ]
@@ -39,6 +39,12 @@ export const WIDE_PAGES: Choice<WidePageMode>[] = [
 export const IMAGE_QUALITIES: Choice<ImageQuality>[] = [
   { value: 'original', label: 'Original' },
   { value: 'saver', label: 'Data saver' }
+]
+
+export const TURN_ANIMATIONS: Choice<TurnAnimation>[] = [
+  { value: 'slide', label: 'Slide' },
+  { value: 'fade', label: 'Fade' },
+  { value: 'none', label: 'None' }
 ]
 
 export const READER_BACKGROUNDS = ['#000000', '#0D0D10', '#1C1C23', '#3A3A42', '#F4F1EA', '#FFFFFF']

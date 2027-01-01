@@ -1,6 +1,7 @@
 /** Turns raw mouse, wheel and touch input into what the reader understands, and decides when its controls show. */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { placementFor } from '@shared/reader-frame'
 import type { PageSize } from '@shared/spreads'
 import { FLOATING } from '@/lib/shortcuts'
 import type { Point } from './stage'
@@ -20,6 +21,10 @@ export interface GestureHandlers {
   /** A finger swept across a page that already fits. */
   onSwipe: (dx: number, dy: number) => void
   onZoom: (factor: number, point: Point) => void
+  /** Two fingers moved apart or together. */
+  onPinch: (factor: number, point: Point) => void
+  /** The browser itself is scrolling the page. */
+  onScroll: () => void
   /** Turns pages with the wheel. Left out when the wheel should only scroll. */
   onWheel?: (direction: 1 | -1) => void
   /** Can the page still scroll that way? */
@@ -71,7 +76,10 @@ export function useGestures(area: RefObject<HTMLElement | null>, handlers: Gestu
       const { moved, panned, x, y, time } = press
       press = null
       delete element.dataset.dragging
-      if (event.type === 'pointercancel') return
+      if (event.type === 'pointercancel') {
+        if (event.pointerType === 'touch') latest.current.onScroll()
+        return
+      }
       if (!moved) {
         if (event.timeStamp - time < 700) latest.current.onTap(pointAt(event), { width: element.clientWidth, height: element.clientHeight })
       } else if (!panned && event.pointerType !== 'mouse') latest.current.onSwipe(event.clientX - x, event.clientY - y)
@@ -85,7 +93,10 @@ export function useGestures(area: RefObject<HTMLElement | null>, handlers: Gestu
         return
       }
       const { onWheel: turn, canScroll } = latest.current
-      if (!turn) return
+      if (!turn) {
+        latest.current.onScroll()
+        return
+      }
       const delta = event.deltaY || event.deltaX
       const direction = delta > 0 ? 1 : -1
       const now = event.timeStamp
@@ -113,12 +124,32 @@ export function useGestures(area: RefObject<HTMLElement | null>, handlers: Gestu
       turn(direction)
     }
 
+    let pinch = 0
+    const onTouch = (event: TouchEvent) => {
+      const [first, second] = event.touches
+      if (!first || !second || event.touches.length > 2) {
+        pinch = 0
+        return
+      }
+      // Two fingers never turn a page, whatever they do next.
+      press = null
+      delete element.dataset.dragging
+      if (!event.cancelable) return
+      event.preventDefault()
+      const distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY)
+      const box = element.getBoundingClientRect()
+      if (pinch > 0) latest.current.onPinch(distance / pinch, { x: (first.clientX + second.clientX) / 2 - box.left, y: (first.clientY + second.clientY) / 2 - box.top })
+      pinch = distance
+    }
+    const TOUCHES = ['touchstart', 'touchmove', 'touchend', 'touchcancel'] as const
+
     window.addEventListener('focus', onFocus)
     element.addEventListener('pointerdown', onDown)
     element.addEventListener('pointermove', onMove)
     element.addEventListener('pointerup', onUp)
     element.addEventListener('pointercancel', onUp)
     element.addEventListener('wheel', onWheel, { passive: false })
+    for (const type of TOUCHES) element.addEventListener(type, onTouch, { passive: false })
     return () => {
       window.removeEventListener('focus', onFocus)
       element.removeEventListener('pointerdown', onDown)
@@ -126,6 +157,7 @@ export function useGestures(area: RefObject<HTMLElement | null>, handlers: Gestu
       element.removeEventListener('pointerup', onUp)
       element.removeEventListener('pointercancel', onUp)
       element.removeEventListener('wheel', onWheel)
+      for (const type of TOUCHES) element.removeEventListener(type, onTouch)
     }
   }, [area])
 }
@@ -138,14 +170,18 @@ export interface Controls {
   toggle: () => void
   /** Keeps the controls up while something needs them, such as an open menu. */
   hold: (reason: string, active: boolean) => void
-  onPointerMove: (event: { clientY: number }, height: number) => void
+  onPointerMove: (point: Point, window: PageSize) => void
+  /** Reading goes on, so they can go unless something needs them. */
+  settle: () => void
 }
 
-/** How near the top or bottom edge the pointer has to come for the controls to appear. */
-const EDGE = 76
+/** How near an edge with controls the pointer has to come for them to appear, and how near any other. */
+const NEAR = 76
+const EDGE = 26
 
-export function useControls(autoHide: boolean, delay: number): Controls {
-  const [visible, setVisible] = useState(true)
+/** With `quiet`, they wait until somebody asks for them. */
+export function useControls(autoHide: boolean, delay: number, quiet: boolean): Controls {
+  const [visible, setVisible] = useState(!quiet || !autoHide)
   const [resting, setResting] = useState(false)
   const timers = useRef<{ hide?: ReturnType<typeof setTimeout>; rest?: ReturnType<typeof setTimeout> }>({})
   const holds = useRef(new Set<string>())
@@ -178,14 +214,21 @@ export function useControls(autoHide: boolean, delay: number): Controls {
   }, [arm])
 
   const onPointerMove = useCallback(
-    ({ clientY }: { clientY: number }, height: number) => {
+    ({ x, y }: Point, { width, height }: PageSize) => {
       setResting(false)
       clearTimeout(timers.current.rest)
       timers.current.rest = setTimeout(() => setResting(true), delay)
-      if (clientY < EDGE || clientY > height - EDGE) show()
+      const [beside, above] = placementFor({ width, height }) === 'sides' ? [NEAR, EDGE] : [EDGE, NEAR]
+      if (x < beside || x > width - beside || y < above || y > height - above) show()
     },
     [show, delay]
   )
+
+  const settle = useCallback(() => {
+    if (!autoHide || holds.current.size > 0) return
+    clearTimeout(timers.current.hide)
+    setVisible(false)
+  }, [autoHide])
 
   useEffect(() => {
     if (!autoHide) setVisible(true)
@@ -199,5 +242,5 @@ export function useControls(autoHide: boolean, delay: number): Controls {
     }
   }, [autoHide, arm, delay])
 
-  return useMemo(() => ({ visible, resting, show, toggle, hold, onPointerMove }), [visible, resting, show, toggle, hold, onPointerMove])
+  return useMemo(() => ({ visible, resting, show, toggle, hold, onPointerMove, settle }), [visible, resting, show, toggle, hold, onPointerMove, settle])
 }

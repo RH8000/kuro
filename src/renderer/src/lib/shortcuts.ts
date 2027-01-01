@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { comboFromEvent, comboLabels, isCommand, passesWebsite, type ShortcutId } from '@shared/shortcuts'
+import { comboFromEvent, comboLabels, DEFAULT_SHORTCUTS, isCommand, passesWebsite, WEB_SHORTCUTS, type ShortcutId } from '@shared/shortcuts'
+import { isWeb } from './platform'
 import { currentSettings, useSection } from './settings'
 
 const TYPING = 'input:not([type=range]):not([type=checkbox]):not([type=radio]), textarea, [contenteditable=true], [role=combobox]'
@@ -16,6 +17,9 @@ export const recording = { active: false }
 function isTyping(event: KeyboardEvent): boolean {
   return event.target instanceof HTMLElement && event.target.matches(TYPING)
 }
+
+/** The keys before anybody changed them. */
+export const originalShortcuts = isWeb ? WEB_SHORTCUTS : DEFAULT_SHORTCUTS
 
 type Handlers = Partial<Record<ShortcutId, (event: KeyboardEvent) => void>>
 

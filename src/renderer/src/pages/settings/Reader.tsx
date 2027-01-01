@@ -1,4 +1,5 @@
-import { FIT_MODES, IMAGE_QUALITIES, PAGE_LAYOUTS, READER_BACKGROUNDS, READER_MODES, WIDE_PAGES } from '@/lib/reader-options'
+import { FIT_MODES, IMAGE_QUALITIES, PAGE_LAYOUTS, READER_BACKGROUNDS, READER_MODES, TURN_ANIMATIONS, WIDE_PAGES } from '@/lib/reader-options'
+import { canFillScreen } from '@/lib/platform'
 import { adjustSettings, updateSettings, useSection } from '@/lib/settings'
 import { ChoiceRow, ColorField, Group, Row, SelectRow, SliderRow, Swatches, ToggleRow } from './parts'
 
@@ -6,7 +7,7 @@ const percent = (value: number) => `${Math.round(value)}%`
 const pixels = (value: number) => `${Math.round(value)} px`
 
 export function ReaderSettings() {
-  const { layout, background, autoHide, autoNextChapter, clickTurnsPages } = useSection('reader')
+  const { layout, background, autoHide, autoNextChapter, clickTurnsPages, immersionBackground } = useSection('reader')
 
   return (
     <>
@@ -31,16 +32,26 @@ export function ReaderSettings() {
         <ChoiceRow section="reader" name="quality" label="Image quality" hint="Data saver loads smaller, compressed pages where a source offers them" options={IMAGE_QUALITIES} />
       </Group>
 
+      <Group title="Immersion Mode" ja="没入" description="Nothing but the page, as large as the screen allows, with one chapter running into the next. An edge of the screen, a key or a tap in the middle brings the controls back for a moment.">
+        <ToggleRow section="reader" name="immersion" label="Read in Immersion Mode" hint="Stays the way it was last left in the reader" keywords="distraction free fullscreen" />
+        {canFillScreen() && <ToggleRow section="reader" name="immersionFullscreen" label="Use the whole screen" keywords="fullscreen" />}
+        <Row label="Background" hint="Pure black turns the pixels of an OLED screen off" keywords="color oled black immersion">
+          <Swatches label="Immersion Mode backgrounds" colors={READER_BACKGROUNDS} value={immersionBackground} onChange={(next) => void updateSettings({ reader: { immersionBackground: next } })} />
+          <ColorField label="Immersion Mode background" value={immersionBackground} onChange={(next) => adjustSettings({ reader: { immersionBackground: next } })} />
+        </Row>
+      </Group>
+
       <Group title="Controls" ja="操作">
         <ToggleRow section="reader" name="clickTurnsPages" label="Click to turn pages" hint="Left and right edges turn the page, the middle shows the controls" />
         <ToggleRow section="reader" name="invertClicks" label="Swap the click areas" disabled={!clickTurnsPages} keywords="invert" />
         <ToggleRow section="reader" name="wheelTurnsPages" label="Mouse wheel turns pages" hint="A page taller than the window is scrolled first" />
         <ToggleRow section="reader" name="smoothScroll" label="Smooth scrolling" />
-        <ToggleRow section="reader" name="autoHide" label="Hide the controls while reading" keywords="interface toolbar" />
+        <ChoiceRow section="reader" name="turnAnimation" label="Turning a page" options={TURN_ANIMATIONS} keywords="animation transition effect" />
+        <ToggleRow section="reader" name="autoHide" label="Hide the controls while reading" hint="Otherwise they keep a place of their own beside the pages" keywords="interface toolbar" />
         <SliderRow section="reader" name="autoHideDelay" label="Hide after" min={500} max={10_000} step={250} format={(value) => `${(value / 1000).toFixed(1)} s`} disabled={!autoHide} keywords="controls delay" />
         <ToggleRow section="reader" name="hideCursor" label="Hide the mouse pointer too" disabled={!autoHide} keywords="cursor" />
-        <ToggleRow section="reader" name="showPageNumber" label="Page number" hint="Stays visible while the controls are hidden" />
-        <ToggleRow section="reader" name="showProgressBar" label="Progress bar" hint="A thin line along the bottom" />
+        <ToggleRow section="reader" name="showPageNumber" label="Page number" hint="Stays visible where a page leaves room for it" />
+        <ToggleRow section="reader" name="showProgressBar" label="Progress bar" hint="A thin line at the edge, where a page leaves room for it" />
       </Group>
 
       <Group title="Chapters" ja="章">

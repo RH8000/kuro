@@ -88,6 +88,36 @@ describe('coming in', () => {
     expect([missing.status, await missing.text()]).toEqual([404, 'That page does not exist.'])
   })
 
+  it('opens a chapter for somebody who was only sent its address', async () => {
+    const site = await startWebsite(await garden())
+    const { chapter } = await readSome(await site.guest())
+    const friend = await site.guest()
+    expect(await friend.call('reader.open', { chapterId: chapter.id })).toMatchObject({ chapter: { id: chapter.id, read: false }, manga: { title: 'Quiet Garden', inLibrary: false }, pages: { length: 4 } })
+    expect(await friend.call('library.list', undefined)).toEqual([])
+    // Whoever reads in another language still gets to see what they were sent.
+    const abroad = await site.guest()
+    await abroad.call('settings.update', { general: { preferredLanguages: ['fr'] } })
+    expect((await abroad.call('reader.open', { chapterId: chapter.id })).pages).toHaveLength(4)
+    for (const chapterId of [`${GARDEN}/en-99-0`, 'kuro:mangadex.nothing/en-1-0', 'kuro:nothing']) {
+      expect(await friend.result('reader.open', { chapterId }), chapterId).toMatchObject({ ok: false, error: { code: 'not-found' } })
+    }
+  })
+
+  it('looks at the next chapter without opening it', async () => {
+    const site = await startWebsite(await garden())
+    const browser = await site.guest()
+    await browser.call('settings.update', { library: { addOnRead: true } })
+    await browser.call('manga.get', { id: GARDEN })
+    const [first] = await browser.call('manga.chapters', { id: GARDEN })
+    const ahead = await browser.call('reader.open', { chapterId: first!.id, ahead: true })
+    expect(ahead.pages).toHaveLength(4)
+    expect(await browser.call('library.list', undefined)).toEqual([])
+    const opened = await browser.call('reader.open', { chapterId: first!.id })
+    // The pictures that were fetched in the meantime are the ones that are shown.
+    expect(opened.pages).toEqual(ahead.pages)
+    expect(await browser.call('library.list', undefined)).toMatchObject([{ id: GARDEN }])
+  })
+
   it('keeps people apart', async () => {
     const site = await startWebsite(await garden())
     const [one, two] = [await site.guest(), await site.guest()]

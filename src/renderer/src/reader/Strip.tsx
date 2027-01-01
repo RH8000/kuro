@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { layoutStrip, pagesInView, placeAt, positionOf, type Place } from '@shared/page-layout'
 import { PageImage } from './PageImage'
-import { useGlide, type Point, type StageProps } from './stage'
+import { closingArt, useGlide, type Point, type StageProps } from './stage'
 
 /** Pages kept ready behind the window, for scrolling back a little. */
 const BEHIND = 2
+/** What follows the last page when the next chapter opens by itself: just enough to have meant it. */
+const SEAM = 0.35
 
 /** A place and how far below the top of the window it is. It stays there when sizes change. */
 interface Anchor {
@@ -13,7 +15,7 @@ interface Anchor {
 }
 
 /** The whole chapter underneath each other, with or without gaps. */
-export function Strip({ ref, urls, sizes, options, viewport, pixelRatio, begin, smooth, preload, filter, endScreen, onReport, onEdge, onSize, onFailed, onRetry }: StageProps) {
+export function Strip({ ref, urls, sizes, options, viewport, pixelRatio, begin, smooth, preload, filter, endScreen, seamless, onReport, onArt, onEdge, onSize, onFailed, onRetry }: StageProps) {
   const { mode, maxWidth, zoom, pageGap } = options
   const continuous = mode === 'continuous'
   const count = urls.length
@@ -21,6 +23,8 @@ export function Strip({ ref, urls, sizes, options, viewport, pixelRatio, begin, 
     () => layoutStrip(sizes, { viewport, maxWidth, zoom, gap: continuous ? pageGap : 0, widenSpreads: continuous, pixelRatio }),
     [sizes, viewport, maxWidth, zoom, continuous, pageGap, pixelRatio]
   )
+
+  const ending = viewport.height * (seamless ? SEAM : 1)
 
   const box = useRef<HTMLDivElement>(null)
   const [beginning] = useState((): Anchor => {
@@ -54,7 +58,8 @@ export function Strip({ ref, urls, sizes, options, viewport, pixelRatio, begin, 
     const complete = top + view >= layout.height - 4
     const middle = placeAt(layout, top + view / 2).page
     // A short last page can still be in view long after the closing screen has begun to appear.
-    const ended = top + view * 0.12 >= layout.height
+    const ended = seamless ? top + view >= layout.height + ending - 2 : top + view * 0.12 >= layout.height
+    onArt(ended && !seamless ? closingArt(viewport) : { width: Math.min(viewport.width, layout.width), height: viewport.height })
     onReport({
       place: placeAt(layout, top),
       from: middle,
@@ -63,7 +68,7 @@ export function Strip({ ref, urls, sizes, options, viewport, pixelRatio, begin, 
       complete,
       ended
     })
-  }, [layout, rangeAt, count, onReport])
+  }, [layout, viewport, ending, seamless, rangeAt, count, onReport, onArt])
 
   // Runs whenever the strip is laid out again: a picture arrived, the window was resized, or the zoom changed.
   useLayoutEffect(() => {
@@ -174,7 +179,7 @@ export function Strip({ ref, urls, sizes, options, viewport, pixelRatio, begin, 
             </div>
           ))}
         </div>
-        <div className="sticky left-0" style={{ width: viewport.width, height: viewport.height }}>
+        <div className="sticky left-0" style={{ width: viewport.width, height: ending }}>
           {endScreen}
         </div>
       </div>

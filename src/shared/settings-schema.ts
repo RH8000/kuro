@@ -93,7 +93,11 @@ const sections = {
     autoNextDelay: number(0, 30),
     preloadPages: number(0, 15),
     quality: z.enum(['original', 'saver']),
-    keepAwake: z.boolean()
+    keepAwake: z.boolean(),
+    turnAnimation: z.enum(['slide', 'fade', 'none']),
+    immersion: z.boolean(),
+    immersionFullscreen: z.boolean(),
+    immersionBackground: hex
   }),
   library: z.object({
     view: z.enum(['grid', 'list']),
@@ -183,11 +187,11 @@ export const settingsSchema: z.ZodType<Settings> = z.object(sections)
  * dropped and invalid values fall back to their default one at a time, so a single bad value
  * (or a newer version's file) never resets everything else.
  */
-export function normaliseSettings(input: unknown): Settings {
+export function normaliseSettings(input: unknown, usual: Settings = DEFAULT_SETTINGS): Settings {
   const stored = asRecord(input)
   const result: Record<string, unknown> = {}
   for (const [name, schema] of Object.entries(sections)) {
-    const defaults = DEFAULT_SETTINGS[name as keyof Settings] as unknown as Record<string, unknown>
+    const defaults = usual[name as keyof Settings] as unknown as Record<string, unknown>
     result[name] = repair(schema as z.ZodType, defaults, asRecord(stored[name]))
   }
   const settings = result as unknown as Settings

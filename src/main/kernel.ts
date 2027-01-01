@@ -45,6 +45,8 @@ export interface SharedParts {
   banners: BannerProvider
   /** Settings nobody can change, because they are about the computer Kuro runs on. */
   fixed: SettingsPatch
+  /** Settings that begin differently there. */
+  defaults?: SettingsPatch
 }
 
 export interface KernelOptions {
@@ -75,7 +77,7 @@ export type Kernel = Awaited<ReturnType<typeof createKernel>>
 export async function createKernel(options: KernelOptions) {
   const { paths, db, media, web, shared, endpoints = {} } = options
   const events = new EventHub()
-  const settings = await SettingsService.load(db, events, shared?.fixed)
+  const settings = await SettingsService.load(db, events, shared?.fixed, shared?.defaults)
   const credentials = new CredentialStore(db, options.cipher)
   const context = {
     fetch: options.fetch,

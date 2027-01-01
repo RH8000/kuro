@@ -1,10 +1,8 @@
 /** The pages of the open chapter: where they are, how large they are, and which ones failed. */
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { isReadable } from '@shared/chapters'
-import { pageUrl } from '@shared/ids'
 import type { PageSize } from '@shared/spreads'
-import type { Chapter, ReaderPayload } from '@shared/types'
+import type { ReaderPayload } from '@shared/types'
 import { call } from '@/lib/api'
 import { attempt } from '@/lib/toast'
 import { useWindow } from '@/lib/window'
@@ -74,23 +72,6 @@ export function usePages({ chapter, pages, origin }: ReaderPayload): Pages {
   const isHere = useCallback((index: number) => origin !== 'online' || arrived.current.has(index), [origin])
 
   return { urls, sizes, failed, revision, decoded, isHere, onSize, onFailed, retry }
-}
-
-/** Fetches the beginning of the next chapter while the last pages of this one are being read. */
-export function useNextChapter(next: Chapter | null, remaining: number, preload: number): void {
-  const id = next && isReadable(next) && remaining < Math.min(4, preload) ? next.id : undefined
-  const count = Math.min(3, preload, next?.pageCount ?? 1)
-  useEffect(() => {
-    if (!id) return
-    const images = Array.from({ length: count }, (_, index) => {
-      const image = new Image()
-      image.src = pageUrl(id, index)
-      return image
-    })
-    return () => {
-      for (const image of images) if (!image.complete) image.src = ''
-    }
-  }, [id, count])
 }
 
 export interface Viewport {

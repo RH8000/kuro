@@ -45,9 +45,6 @@ async function holdLight(): Promise<void> {
   }
 }
 
-/** Whether this browser can show a page without anything around it. iPhones can't, except from the Home Screen. */
-export const canFillScreen = (): boolean => document.fullscreenEnabled === true
-
 const local: Local = {
   'app.openExternal': ({ url }) => {
     const target = URL.parse(url)
@@ -112,6 +109,7 @@ export function whenOpened(listener: (payload: ReaderPayload) => void): void {
 
 /** Opens a chapter at the last place somebody got to, even if the server hasn't heard of that yet. */
 async function openChapter(input: IpcInput<'reader.open'>): Promise<IpcResult<ReaderPayload>> {
+  if (input.ahead) return post('reader.open', input)
   await sent(1000)
   const result = await post('reader.open', input)
   if (!result.ok) return result

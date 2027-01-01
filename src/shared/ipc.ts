@@ -178,7 +178,8 @@ export interface IpcContract {
   'collections.reorder': { in: { ids: number[] }; out: void }
   'collections.setMembers': { in: { id: number; add: string[]; remove: string[] }; out: void }
 
-  'reader.open': { in: { chapterId: string }; out: ReaderPayload }
+  /** With `ahead`, a chapter is only got ready, and doesn't count as opened yet. */
+  'reader.open': { in: { chapterId: string; ahead?: boolean | undefined }; out: ReaderPayload }
   'reader.progress': { in: ProgressUpdate; out: void }
   'reader.tick': { in: SessionTick; out: void }
   /** Answers with new addresses for the pages, in the same order. */

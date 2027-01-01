@@ -122,7 +122,7 @@ export const schemas: { [C in IpcChannel]: z.ZodType<IpcInput<C>> } = {
   'collections.reorder': z.object({ ids: z.array(rowId).max(5000) }),
   'collections.setMembers': z.object({ id: rowId, add: ids, remove: ids }),
 
-  'reader.open': z.object({ chapterId: id }),
+  'reader.open': z.object({ chapterId: id, ahead: z.boolean().optional() }),
   'reader.progress': z.object({
     chapterId: id,
     page,

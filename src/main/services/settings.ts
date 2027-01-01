@@ -48,6 +48,8 @@ export class SettingsService {
   private readonly listeners = new Set<ChangeListener>()
   /** What the person can't decide where Kuro runs. */
   private fixed: SettingsPatch = {}
+  /** How everything is until somebody changes it. */
+  private usual: Settings = DEFAULT_SETTINGS
 
   private constructor(
     private readonly db: DbClient,
@@ -57,7 +59,8 @@ export class SettingsService {
     private person: Profile
   ) {}
 
-  static async load(db: DbClient, events: EventHub, fixed: SettingsPatch = {}): Promise<SettingsService> {
+  static async load(db: DbClient, events: EventHub, fixed: SettingsPatch = {}, defaults: SettingsPatch = {}): Promise<SettingsService> {
+    const usual = mergeSettings(DEFAULT_SETTINGS, defaults)
     const [settings, themes, stored] = await Promise.all([
       db.system.read('settings'),
       db.system.read('themes'),
@@ -75,8 +78,9 @@ export class SettingsService {
       createdAt: Date.now()
     }
     const profile = profileSchema.safeParse({ ...blank, ...(typeof stored === 'object' ? stored : null) })
-    const service = new SettingsService(db, events, mergeSettings(normaliseSettings(settings), fixed), validThemes(themes), profile.success ? profile.data : blank)
+    const service = new SettingsService(db, events, mergeSettings(normaliseSettings(settings, usual), fixed), validThemes(themes), profile.success ? profile.data : blank)
     service.fixed = fixed
+    service.usual = usual
     return service
   }
 
@@ -102,13 +106,13 @@ export class SettingsService {
   }
 
   async reset(section: SettingsSection | null): Promise<Settings> {
-    return this.replace(section ? { ...this.settings, [section]: DEFAULT_SETTINGS[section] } : DEFAULT_SETTINGS)
+    return this.replace(section ? { ...this.settings, [section]: this.usual[section] } : this.usual)
   }
 
   /** Accepts anything and keeps the parts that make sense. */
   async replace(input: unknown): Promise<Settings> {
     const previous = this.settings
-    const next = mergeSettings(normaliseSettings(input), this.fixed)
+    const next = mergeSettings(normaliseSettings(input, this.usual), this.fixed)
     if (JSON.stringify(next) === JSON.stringify(previous)) return previous
     this.settings = next
     await this.db.system.write('settings', next)
