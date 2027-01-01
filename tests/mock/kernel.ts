@@ -92,9 +92,10 @@ export async function startKernel(
 }
 
 export async function until(check: () => boolean | Promise<boolean>, what = 'something', timeout = 8000): Promise<void> {
-  const deadline = Date.now() + timeout
+  // Tests may have stopped the clock.
+  const deadline = performance.now() + timeout
   while (!(await check())) {
-    if (Date.now() > deadline) throw new Error(`Waited too long for ${what}.`)
+    if (performance.now() > deadline) throw new Error(`Waited too long for ${what}.`)
     await new Promise((resolve) => setTimeout(resolve, 15))
   }
 }

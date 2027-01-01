@@ -211,8 +211,9 @@ export class ReaderService {
       this.events.changed(['downloads', 'chapters', 'library'], [stored.chapter.mangaId])
     }
     if (isOfficial(stored.chapter)) return OFFICIAL
-    if (stored.chapter.access === 'gone') {
-      const { sourceId } = splitId(chapterId)
+    const { sourceId } = splitId(chapterId)
+    // A catalogue that many share may have found the pages since, and knows best why it hasn't.
+    if (stored.chapter.access === 'gone' && !this.sources.find(sourceId)?.keepsPages) {
       throw new AppError('unavailable', `${this.sources.name(sourceId)} lists this chapter but doesn’t have its pages, and no other source offers it.`)
     }
     if (stored.chapter.externalUrl) {

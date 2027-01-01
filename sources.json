@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "sources": [
+    {
+      "url": "https://mangadex.org",
+      "permission": "Public API, used within its rules: MangaDex and the translators are named, and there are no adverts or paid services."
+    },
+    {
+      "url": "https://www.peppercarrot.com",
+      "permission": "Pepper&Carrot (CC BY 4.0) and MiniFantasyTheater (CC BY-SA 4.0) by David Revoy."
+    },
+    {
+      "url": "https://www.sandraandwoo.com/gaia/",
+      "permission": "Gaia (CC BY-NC-ND 3.0) and Scarlet (CC BY-NC-ND 4.0) by Oliver Knörzer, Puri Andini and Elli Puukangas, shown unaltered."
+    },
+    {
+      "url": "https://dl.ndl.go.jp",
+      "permission": "Two books from the National Diet Library of Japan that are in the public domain."
+    }
+  ]
+}

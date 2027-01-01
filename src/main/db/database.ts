@@ -1,5 +1,5 @@
 import BetterSqlite3 from 'better-sqlite3'
-import { migrate } from './migrations'
+import { migrate, type Migration } from './migrations'
 import { ActivityRepo } from './repos/activity'
 import { ChaptersRepo } from './repos/chapters'
 import { MaintenanceRepo } from './repos/maintenance'
@@ -9,7 +9,33 @@ import { PortableRepo } from './repos/portable'
 import { SystemRepo } from './repos/system'
 import { Sql } from './sql'
 
-/** All persistent state, grouped by subject. Runs inside the database worker, or directly in tests. */
+/** What a database may take up, for when there are many of them on one computer. */
+export interface DatabaseLimits {
+  /** Memory for what was read last, in KB. */
+  cacheKb?: number
+  /** Size of the file, in bytes. */
+  maxBytes?: number
+}
+
+/** Opens a file with the settings all of Kuro's databases have, and brings it up to date. */
+export function openFile(file: string, migrations?: readonly Migration[], { cacheKb = 16_000, maxBytes }: DatabaseLimits = {}): BetterSqlite3.Database {
+  const db = new BetterSqlite3(file)
+  db.pragma('journal_mode = WAL')
+  db.pragma('synchronous = NORMAL')
+  db.pragma('foreign_keys = ON')
+  db.pragma('temp_store = MEMORY')
+  db.pragma(`cache_size = -${cacheKb}`)
+  if (maxBytes) db.pragma(`max_page_count = ${Math.floor(maxBytes / (db.pragma('page_size', { simple: true }) as number))}`)
+  try {
+    migrate(db, migrations)
+  } catch (error) {
+    db.close()
+    throw error
+  }
+  return db
+}
+
+/** All persistent state, grouped by subject. Runs inside the database worker, or directly in tests and on a server. */
 export class KuroDatabase {
   readonly manga: MangaRepo
   readonly chapters: ChaptersRepo
@@ -20,19 +46,8 @@ export class KuroDatabase {
   readonly portable: PortableRepo
   readonly maintenance: MaintenanceRepo
 
-  constructor(file: string, now: () => number = Date.now) {
-    const db = new BetterSqlite3(file)
-    db.pragma('journal_mode = WAL')
-    db.pragma('synchronous = NORMAL')
-    db.pragma('foreign_keys = ON')
-    db.pragma('temp_store = MEMORY')
-    db.pragma('cache_size = -16000')
-    try {
-      migrate(db)
-    } catch (error) {
-      db.close()
-      throw error
-    }
+  constructor(file: string, now: () => number = Date.now, limits?: DatabaseLimits) {
+    const db = openFile(file, undefined, limits)
     const sql = new Sql(db)
     this.manga = new MangaRepo(sql, now)
     this.chapters = new ChaptersRepo(sql, now)

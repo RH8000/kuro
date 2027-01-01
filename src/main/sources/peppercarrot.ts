@@ -178,7 +178,7 @@ export class PepperCarrotSource implements SourceAdapter {
   async getChapters(key: string, languages: string[]): Promise<SourceChapter[]> {
     if (key === STRIPS) {
       const strips = await this.strips.get()
-      return languages.flatMap((language) => {
+      return (languages.length ? languages : this.known(strips.keys())).flatMap((language) => {
         const code = FROM_KURO[language] ?? language
         return [...Map.groupBy(strips.get(code) ?? [], stripChapter)].map(([chapter, numbers]) => ({
           key: `strips-${chapter}/${code}`,
@@ -195,7 +195,8 @@ export class PepperCarrotSource implements SourceAdapter {
     }
     if (key !== EPISODES) return []
     const episodes = await this.episodes.get()
-    return languages.flatMap((language) => {
+    const wanted = languages.length ? languages : this.known(new Set(episodes.flatMap((episode) => episode.translated_languages)))
+    return wanted.flatMap((language) => {
       const code = FROM_KURO[language] ?? language
       return episodes
         .filter((episode) => episode.translated_languages.includes(code))

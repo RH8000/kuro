@@ -63,6 +63,8 @@ export interface MockManga {
   score: number
   follows: number
   chapters: MockChapter[]
+  /** When MangaDex got it. */
+  created?: string
 }
 
 export function mockChapter(manga: string, number: string | null, overrides: Partial<MockChapter> = {}): MockChapter {
@@ -149,7 +151,8 @@ export async function startMangaDex(library: MockManga[]): Promise<MangaDexMock>
       state: 'published',
       chapterNumbersResetOnNewVolume: false,
       availableTranslatedLanguages: [...new Set(manga.chapters.map((chapter) => chapter.language))],
-      latestUploadedChapter: manga.latest
+      latestUploadedChapter: manga.latest,
+      createdAt: manga.created ?? '2024-01-01T00:00:00+00:00'
     },
     relationships: [
       { id: uuid(manga.author), type: 'author', attributes: { name: manga.author } },

@@ -81,6 +81,7 @@ interface MangaAttributes {
   chapterNumbersResetOnNewVolume: boolean
   availableTranslatedLanguages: (string | null)[]
   latestUploadedChapter: string | null
+  createdAt?: string
   tags: Entity<{ name: Localized; group: TagGroup }>[]
 }
 
@@ -221,7 +222,7 @@ export class MangaDexSource implements SourceAdapter {
   async getChapters(key: string, languages: string[], signal?: AbortSignal): Promise<SourceChapter[]> {
     const blocked = new Set(this.context.settings().sources.blockedGroups.map((group) => group.trim().toLowerCase()))
     // These come first, because of two websites with the same chapter the earlier one is opened: this one has more of them.
-    const chapters = languages.includes(MILLION_LANGUAGE)
+    const chapters = languages.length === 0 || languages.includes(MILLION_LANGUAGE)
       ? millionChapters(key).filter(({ groups }) => !groups.some((name) => blocked.has(name.toLowerCase())))
       : []
     for (let offset = 0; offset < 10_000; offset += FEED_PAGE) {
@@ -659,6 +660,7 @@ export class MangaDexSource implements SourceAdapter {
       externalIds: { ...numericLink('anilist', links.al), ...numericLink('mal', links.mal) },
       rating: null,
       follows: null,
+      createdAt: Date.parse(attributes.createdAt ?? '') || null,
       latestKey: attributes.latestUploadedChapter ?? null,
       volumeOrder: attributes.chapterNumbersResetOnNewVolume,
       longStrip: tags.some((tag) => tag.name === 'Long Strip')

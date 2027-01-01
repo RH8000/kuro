@@ -6,11 +6,13 @@
     "allowImportingTsExtensions": true,
     "paths": {
       "@shared/*": ["./src/shared/*"],
-      "@main/*": ["./src/main/*"]
+      "@main/*": ["./src/main/*"],
+      "@server/*": ["./src/server/*"]
     }
   },
   "include": [
     "src/main/**/*",
+    "src/server/**/*",
     "src/preload/**/*",
     "src/shared/**/*",
     "tests/**/*.ts",

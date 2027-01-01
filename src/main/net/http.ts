@@ -171,6 +171,8 @@ export class HttpClient {
         done()
         if (request.signal?.aborted) throw new AppError('cancelled', 'Cancelled.')
         failure = this.networkError(error, patience.signal.aborted)
+        // What was refused before it even started will be refused again.
+        if (failure.code === 'blocked') throw failure
         failures += 1
         continue
       }
@@ -253,6 +255,8 @@ export class HttpClient {
 
   private networkError(error: unknown, timedOut: boolean): AppError {
     const { name } = this.options
+    // Whoever carries the requests out may know better than anyone why this one failed.
+    if (error instanceof AppError) return error
     if (timedOut) return new AppError('unavailable', `${name} took too long to answer.`, { cause: error })
     const detail = `${error instanceof Error ? error.message : ''} ${(error as { cause?: { code?: string } })?.cause?.code ?? ''}`
     if (/CERT|SSL|TLS/i.test(detail)) {

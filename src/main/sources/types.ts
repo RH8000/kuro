@@ -67,6 +67,7 @@ export interface SourceAdapter {
   /** Recognises addresses on the provider's website. */
   matchUrl(url: URL): UrlMatch | null
   getManga(key: string, signal?: AbortSignal): Promise<SourceManga>
+  /** Without any languages, the chapters in all of them. */
   getChapters(key: string, languages: string[], signal?: AbortSignal): Promise<SourceChapter[]>
   openChapter(key: string, quality: ImageQuality): Promise<OpenChapter>
   /** Artwork for a cover address this adapter produced earlier. */

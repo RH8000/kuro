@@ -72,6 +72,8 @@ export interface SourceManga {
   externalIds: ExternalIds
   rating: number | null
   follows: number | null
+  /** When the source got it, if it says so. */
+  createdAt?: number | null
   /** Opaque marker that changes when the source publishes something new. */
   latestKey: string | null
   /** True when chapter numbers restart with each volume. */

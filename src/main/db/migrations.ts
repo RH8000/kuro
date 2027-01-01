@@ -5,7 +5,7 @@
 
 import type { Database } from 'better-sqlite3'
 
-interface Migration {
+export interface Migration {
   version: number
   description: string
   sql: string
@@ -279,24 +279,26 @@ export const MIGRATIONS: Migration[] = [
   }
 ]
 
-export const SCHEMA_VERSION = MIGRATIONS.at(-1)!.version
+const latest = (migrations: readonly Migration[]): number => migrations.at(-1)!.version
+export const SCHEMA_VERSION = latest(MIGRATIONS)
 
 export class NewerDatabaseError extends Error {
-  constructor(found: number) {
-    super(`This library was created by a newer version of Kuro (schema ${found}, this build knows ${SCHEMA_VERSION}).`)
+  constructor(found: number, known: number) {
+    super(`This library was created by a newer version of Kuro (schema ${found}, this build knows ${known}).`)
     this.name = 'NewerDatabaseError'
   }
 }
 
-export function migrate(db: Database): { from: number; to: number } {
+export function migrate(db: Database, migrations: readonly Migration[] = MIGRATIONS): { from: number; to: number } {
   const from = db.pragma('user_version', { simple: true }) as number
-  if (from > SCHEMA_VERSION) throw new NewerDatabaseError(from)
-  for (const migration of MIGRATIONS) {
+  const to = latest(migrations)
+  if (from > to) throw new NewerDatabaseError(from, to)
+  for (const migration of migrations) {
     if (migration.version <= from) continue
     db.transaction(() => {
       db.exec(migration.sql)
       db.pragma(`user_version = ${migration.version}`)
     })()
   }
-  return { from, to: SCHEMA_VERSION }
+  return { from, to }
 }

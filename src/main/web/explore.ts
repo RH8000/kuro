@@ -17,6 +17,8 @@ import type { LinkKind, Survey } from './survey'
 import type { Visitor } from './visitor'
 
 const MAX_VISITS = 26
+/** Why a website can't be read: there is nothing on its pages without a browser. */
+export const SCRIPTED = 'scripted'
 const REMEMBERED = 10 * 60_000
 /** Anything smaller in both directions is decoration. */
 const MIN_PAGE_SIZE = 320
@@ -484,7 +486,7 @@ function assertSuitable({ survey, address }: Visit): void {
   const host = hostKey(new URL(address))
   if (survey.adult) throw new AppError('blocked', `${host} is a website for adults, so Kuro doesn’t add it.`)
   if (survey.challenge) throw new AppError('blocked', `${host} asks visitors to prove that they are people, so Kuro can’t read from it. You can still open it in your browser.`)
-  if (survey.scripted) throw new AppError('unavailable', `${host} puts its pages together with a script, so there is nothing on them for Kuro to read.`)
+  if (survey.scripted) throw new AppError('unavailable', `${host} puts its pages together with a script, so there is nothing on them for Kuro to read.`, { cause: SCRIPTED })
 }
 
 const nothingFound = ({ address }: Visit): string => {

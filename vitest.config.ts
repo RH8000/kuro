@@ -7,6 +7,7 @@ const root = import.meta.dirname
 export const alias = {
   '@shared': resolve(root, 'src/shared'),
   '@main': resolve(root, 'src/main'),
+  '@server': resolve(root, 'src/server'),
   '@': resolve(root, 'src/renderer/src')
 }
 

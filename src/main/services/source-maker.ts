@@ -9,16 +9,14 @@ import { AppError, isAbort, toAppError } from '@shared/errors'
 import { plural } from '@shared/format'
 import { makeId, previewUrl, remoteImageUrl, TRIAL_SOURCE } from '@shared/ids'
 import { withScheme } from '@shared/opds-servers'
-import { publisherOf } from '@shared/publishers'
-import { SUGGESTIONS, type Suggestion } from '@shared/suggestions'
 import type { DiscoverQuery, SourceCheck, SourceChoice, SourceDraft, SourceInfo } from '@shared/types'
-import { websiteFor } from '@shared/websites'
 import type { EventHub } from '../core/events'
 import type { Media } from '../media/client'
 import type { SourceRegistry } from '../sources/registry'
 import type { ImageData, OpenChapter, SourceContext } from '../sources/types'
 import { WebSource } from '../sources/web'
 import { addressKey, AddressPattern, hostKey, tidyAddress } from '../web/address'
+import { describe, refusalOf, suggestionOn, type Refusal } from '../web/admission'
 import type { Web } from '../web/client'
 import { Explorer, type Exploration } from '../web/explore'
 import { parseSourceFile, renamed, sourceIdFor, writeSourceFile, type SourceFile } from '../web/format'
@@ -170,19 +168,8 @@ export class SourceMaker {
   // ─── What can't be added ──────────────────────────────────────────────────
 
   private assertAddable(address: string): void {
-    const publisher = publisherOf(address)
-    if (publisher) {
-      throw new AppError('blocked', `${publisher.name} is part of Kuro already. Its website opens inside Kuro just as it is, and many of its series come up in Search.`)
-    }
-    const site = websiteFor(address)
-    if (site) {
-      throw new AppError(
-        'blocked',
-        `Kuro only reads comics that their creators or publishers put online, and it can’t tell that from ${site.name}. It stays in your browser: you can open and search it from Sources, and save links to it.`
-      )
-    }
-    const host = hostKey(new URL(address))
-    if (ADULT.test(host)) throw new AppError('blocked', `${host} is a website for adults, so Kuro doesn’t add it.`)
+    const refusal = refusalOf(address)
+    if (refusal) throw new AppError('blocked', REFUSALS[refusal.reason](refusal.name))
     const known = this.options.sources.owner(address)
     if (known && known.type !== 'web') {
       throw new AppError('invalid', `${known.name} is already part of Kuro. To add a series from it, paste its address in Add manga.`)
@@ -373,22 +360,12 @@ export class SourceMaker {
   }
 }
 
-const suggestionOn = (address: string): Suggestion | undefined => SUGGESTIONS.find((suggestion) => hostKey(new URL(suggestion.address)) === hostKey(new URL(address)))
-
-/** What Kuro knows about the comics it suggests itself is better than what their websites say. */
-function describe(file: SourceFile, address: string): SourceFile {
-  const known = suggestionOn(address)
-  if (!known) return file
-  const { name, by, description, rating } = known
-  // Another address on the same website may be about something else, but it is meant for the same people.
-  if (addressKey(known.address) !== addressKey(address)) return { ...file, rating }
-  const [comic, ...others] = file.titles ?? []
-  const isSingle = comic !== undefined && others.length === 0
-  return { ...file, name, description, rating, ...(isSingle && { titles: [{ ...comic, title: name, authors: [by], description: comic.description ?? description }] }) }
+const REFUSALS: Record<Refusal['reason'], (name: string) => string> = {
+  publisher: (name) => `${name} is part of Kuro already. Its website opens inside Kuro just as it is, and many of its series come up in Search.`,
+  unconfirmed: (name) =>
+    `Kuro only reads comics that their creators or publishers put online, and it can’t tell that from ${name}. It stays in your browser: you can open and search it from Sources, and save links to it.`,
+  adult: (name) => `${name} is a website for adults, so Kuro doesn’t add it.`
 }
-
-/** Names that leave no doubt about what is on a website. */
-const ADULT = /hentai|porn|nsfw|rule34|(?:^|[.-])xxx|xxx(?:$|[.-])|(?:^|\.)18(?:comic|manga|toon|mh)/i
 
 const ORDER: SourceCheck['id'][] = ['list', 'search', 'series', 'chapters', 'pages']
 
