@@ -109,14 +109,12 @@ it('opens what only its publisher shows in a tab of its own, and goes on from th
   ]
   const visitor = await visit(await openWebsite(await startMangaDex([mockManga('Sword School', { chapters })])))
   const { page, context, go } = visitor
-  await context.route('https://**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Somewhere else</title>' }))
   const openedBy = async (act: () => Promise<void>) => {
-    const tab = context.waitForEvent('page')
+    // No test goes out to the publisher, so what counts is where the tab was sent.
+    const [tab, asked] = [context.waitForEvent('page'), context.waitForEvent('request', (request) => request.url().startsWith('https://'))]
     await act()
-    const opened = await tab
-    await opened.waitForURL(/^https/)
-    const url = opened.url()
-    await opened.close()
+    const url = (await asked).url()
+    await (await tab).close()
     return url
   }
   await go(`/manga/mangadex.${uuid('Sword School')}`)
