@@ -121,7 +121,7 @@ export function chooseFile(accept: string): Promise<File | null> {
 }
 
 /** Sends a file ahead, and returns the name the server has given it. */
-export async function upload(file: File): Promise<string> {
+export async function upload(file: Blob): Promise<string> {
   if (file.size > MAX_UPLOAD_MB * 1024 * 1024) throw new AppError('invalid', `That file is larger than ${MAX_UPLOAD_MB} MB.`)
   let result: ApiResult<{ token: string }>
   try {

@@ -23,6 +23,7 @@ import type { AppPaths } from '../core/paths'
 import type { DbClient } from '../db/database'
 import { SCHEMA_VERSION } from '../db/migrations'
 import { verifyBackup } from '../db/repos/maintenance'
+import type { LibraryExport } from '../db/repos/portable'
 import { libraryExportSchema } from './portable-schema'
 import { tryJson, type SettingsService } from './settings'
 
@@ -158,9 +159,7 @@ export class BackupService {
   }
 
   async importLibrary(file: string): Promise<string> {
-    const parsed = libraryExportSchema.safeParse(tryJson(await readFile(file, 'utf8')))
-    if (!parsed.success) throw new AppError('invalid', 'That file is not a Kuro library export.')
-    const result = await this.db.portable.importLibrary(parsed.data)
+    const result = await this.db.portable.importLibrary(readExport(await readFile(file, 'utf8')))
     this.events.changed(['library', 'manga', 'chapters', 'collections', 'bookmarks'])
     return `${plural(result.manga, 'series', 'series')} and ${plural(result.chapters, 'chapter')} merged into your library.`
   }
@@ -176,6 +175,12 @@ export class BackupService {
     await writeFile(file, JSON.stringify({ kind: 'kuro-collections', version: 1, collections }, null, 2))
     return `${plural(collections.length, 'collection')} exported.`
   }
+}
+
+export function readExport(text: string): LibraryExport {
+  const parsed = libraryExportSchema.safeParse(tryJson(text))
+  if (!parsed.success) throw new AppError('invalid', 'That file is not a Kuro library export.')
+  return parsed.data
 }
 
 async function unpackBackup(file: string, folder: string): Promise<void> {

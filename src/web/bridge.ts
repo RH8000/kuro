@@ -91,11 +91,30 @@ const failed = (error: unknown): IpcResult<never> => {
   return { ok: false, error: { code, message } }
 }
 
+/**
+ * Leaves out what nobody needs to bring a library over: chapters somebody has never opened. That makes the
+ * file of a large library small enough to be sent from a phone.
+ */
+async function lighten(file: Blob): Promise<Blob> {
+  try {
+    const data = JSON.parse(await file.text()) as { kind?: unknown; manga?: { chapters: { read: boolean; page: number; bookmarked: boolean; bookmarkedPages: number[] }[] }[] }
+    if (data.kind !== 'kuro-library' || !Array.isArray(data.manga)) return file
+    const manga = data.manga.map((entry) => ({
+      ...entry,
+      chapters: entry.chapters.filter(({ read, page, bookmarked, bookmarkedPages }) => read || page > 0 || bookmarked || bookmarkedPages.length > 0)
+    }))
+    return new Blob([JSON.stringify({ ...data, manga })], { type: 'application/json' })
+  } catch {
+    // The server says what is wrong with it.
+    return file
+  }
+}
+
 async function withFile<C extends SharedChannel>(channel: C, input: IpcInput<C>, accept: string): Promise<IpcResult<IpcOutput<C>>> {
   // This has to happen right away: browsers only open the dialog in answer to a click.
   const file = await chooseFile(accept)
   try {
-    return await post(channel, input as never, file ? [await upload(file)] : undefined)
+    return await post(channel, input as never, file ? [await upload(channel === 'import.library' ? await lighten(file) : file)] : undefined)
   } catch (error) {
     return failed(error)
   }

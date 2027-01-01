@@ -12,11 +12,13 @@ import { wrapDatabase } from '@main/db/client'
 import { KuroDatabase } from '@main/db/database'
 import { createHandlers, type Handlers } from '@main/ipc/handlers'
 import { createKernel, type Kernel } from '@main/kernel'
+import { readExport } from '@main/services/backups'
 import type { Media } from '@main/media/client'
 import type { FetchLike } from '@main/net/http'
 import type { Cipher } from '@main/services/credentials'
 import type { Web } from '@main/web/client'
-import { AppError } from '@shared/errors'
+import { AppError, toAppError } from '@shared/errors'
+import { plural } from '@shared/format'
 import { KURO_SOURCE, splitId } from '@shared/ids'
 import type { SettingsPatch } from '@shared/settings'
 import { WEB_SHORTCUTS } from '@shared/shortcuts'
@@ -24,9 +26,12 @@ import type { MangaCard } from '@shared/types'
 import { readerOf } from './catalogue/source'
 import type { Engine } from './engine'
 import type { Files } from './files'
+import { describeMove, moveLibrary } from './moving'
 import { createShell } from './shell'
 
 const MINUTE = 60_000
+/** How long somebody waits for a library to come over, before it goes on by itself. */
+const PATIENCE = 5000
 /** How long a library stays open after somebody has left. Most of them come right back. */
 const IDLE = 10 * MINUTE
 
@@ -107,6 +112,8 @@ async function bring({ catalogue, db }: Kernel, chapterId: string): Promise<bool
 export class Libraries {
   private readonly entries = new Map<string, Entry>()
   private readonly closing = new Map<string, Promise<void>>()
+  /** Whose library is being brought over from somewhere else. */
+  private readonly moving = new Set<string>()
   private isStopping = false
 
   constructor(private readonly options: LibrariesOptions) {}
@@ -165,9 +172,22 @@ export class Libraries {
         shared: { sources: (context) => [engine.source(context)], cache, banners: { banners: async () => new Map() }, fixed: FIXED, defaults: DEFAULTS }
       })
       await kernel.start()
+      const shell = createShell(files)
+      const handlers = this.adapt(kernel, createHandlers(kernel, shell))
       return {
         kernel,
-        handlers: this.adapt(kernel, createHandlers(kernel, createShell(files))),
+        handlers: {
+          ...handlers,
+          'import.library': async () => {
+            const [file] = await shell.pickFiles({ title: '' })
+            if (!file) return { ok: true, message: null }
+            try {
+              return { ok: true, message: await this.move(userId, await shell.readText(file)) }
+            } catch (error) {
+              return { ok: false, message: toAppError(error).message }
+            }
+          }
+        },
         close: async () => {
           await kernel.stop().catch((error: unknown) => log.error('libraries', 'one did not stop properly', error))
           database.maintenance.close()
@@ -231,6 +251,33 @@ export class Libraries {
     } catch (error) {
       this.leave(entry)
       throw error
+    }
+  }
+
+  /**
+   * Adds what is in an exported library. A large one takes its time, because each of its series is looked up,
+   * so that goes on after the answer, and a notification says when it is done.
+   */
+  private async move(userId: string, text: string): Promise<string> {
+    if (this.moving.has(userId)) throw new AppError('unavailable', 'Another library is still being brought over. Wait until that is done.')
+    const data = readExport(text)
+    this.moving.add(userId)
+    let isWaiting = true
+    const job = this.use(userId, async ({ kernel }) => {
+      const message = describeMove(await moveLibrary(kernel, data))
+      if (!isWaiting) await kernel.notifications.push('info', 'Your library is here', message)
+      return message
+    }).finally(() => this.moving.delete(userId))
+    let timer: NodeJS.Timeout | undefined
+    const patience = new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), PATIENCE)))
+    try {
+      const message = await Promise.race([job, patience])
+      if (message !== null) return message
+      isWaiting = false
+      job.catch((error: unknown) => log.warn('libraries', 'a library could not be brought over', error))
+      return `${plural(data.manga.length, 'series', 'series')} are being brought over. That goes on by itself, and a notification tells you when it is done.`
+    } finally {
+      clearTimeout(timer)
     }
   }
 

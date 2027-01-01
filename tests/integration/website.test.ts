@@ -266,7 +266,7 @@ describe('files', () => {
     expect(JSON.parse(content)).toMatchObject({ kind: 'kuro-library', manga: [{ id: GARDEN }] })
 
     const arrived = await two.send(content)
-    expect(await two.call('import.library', undefined, [arrived])).toMatchObject({ ok: true, message: '1 series and 5 chapters merged into your library.' })
+    expect(await two.call('import.library', undefined, [arrived])).toMatchObject({ ok: true, message: '1 series brought over.' })
     expect(await two.call('library.list', undefined)).toMatchObject([{ id: GARDEN, libraryStatus: 'completed', readCount: 1 }])
     expect(await two.call('import.library', undefined, [await two.send('{"kind":"something else"}')])).toEqual({ ok: false, message: 'That file is not a Kuro library export.' })
     // A spreadsheet stays a spreadsheet, whatever its file is called on the server.
@@ -274,6 +274,50 @@ describe('files', () => {
     expect(await (await one.ask(`/api/files/${history.download.token}`)).text()).toContain('"Quiet Garden"')
     // Nobody waits for anything that has been used.
     await until(() => readdirSync(join(site.folder, 'data', 'uploads')).length === 2, 'the files to be thrown away')
+  })
+
+  it('bring a library over from the app, where everything has another name', async () => {
+    const shown = mockManga('Bold Garden', { rating: 'suggestive', links: {} })
+    const mangadex = await startMangaDex([mockManga('Quiet Garden'), mockManga('Night Market', { links: {} }), shown])
+    const site = await startWebsite(mangadex)
+    const browser = await site.guest()
+    const manga = {
+      title: 'Quiet Garden', altTitles: [], originalTitle: null, description: '', authors: [], artists: [], year: null, status: 'ongoing', demographic: null, contentRating: 'safe', originalLanguage: 'ja',
+      availableLanguages: ['en'], tags: [], coverUrl: null, url: null, externalIds: {}, rating: null, follows: null, latestKey: null, volumeOrder: false, longStrip: false
+    }
+    const library = { status: 'on_hold', favourite: true, rating: 9, notes: 'Lent to Mika', customTags: ['cosy'], languages: ['en'], addedAt: 1000, lastReadAt: 2000, completedAt: null, edits: null, readerSettings: { mode: 'webtoon' }, localPath: null }
+    const chapter = (number: string, more: Record<string, unknown> = {}) => ({
+      id: `mangadex:${number}-in-the-app`, number, volume: null, title: null, language: 'en', groups: ['Moonlight Scans'], pageCount: 4, externalUrl: null, uploadedAt: null, read: false, readAt: null, page: 0, bookmarked: false, bookmarkedPages: [], file: null, ...more
+    })
+    const series = (name: string, chapters: unknown[], id = `mangadex:${uuid(name)}`) => ({ id, manga: { ...manga, title: name }, library, chapters })
+    const data = {
+      kind: 'kuro-library', version: 1, exportedAt: 1,
+      manga: [
+        series('Quiet Garden', [chapter('1', { read: true, readAt: 5 }), chapter('2', { page: 2, bookmarkedPages: [1] }), chapter('3', { groups: ['Somebody else'], pageCount: 30, page: 17 }), chapter('77', { read: true })]),
+        series('Bold Garden', []),
+        series('Never Heard Of', []),
+        series('My Scans', [], 'local:my-scans')
+      ],
+      collections: [{ name: 'Gardens', description: '', color: '#9a7bff', manga: [{ id: `mangadex:${uuid('Quiet Garden')}`, title: 'Quiet Garden', url: null }, { id: 'local:my-scans', title: 'My Scans', url: null }] }]
+    }
+    const answer = await browser.call('import.library', undefined, [await browser.send(JSON.stringify(data))])
+    expect(answer).toEqual({
+      ok: true,
+      message: '1 series brought over. Not in the catalogue here: Never Heard Of. Left out by your content filter: Bold Garden. 1 series from files of your own can’t come along. 1 chapter you have read isn’t listed here.'
+    })
+    expect(await browser.call('library.list', undefined)).toMatchObject([{ id: GARDEN, libraryStatus: 'on_hold', favourite: true, personalRating: 9, readCount: 1, totalCount: 5 }])
+    expect(await browser.call('manga.get', { id: GARDEN })).toMatchObject({ notes: 'Lent to Mika', customTags: ['cosy'], readerSettings: { mode: 'webtoon' } })
+    const chapters = await browser.call('manga.chapters', { id: GARDEN })
+    const placeOf = (number: string) => chapters.find((entry) => entry.number === number)!
+    expect(placeOf('1').read).toBe(true)
+    expect(placeOf('2')).toMatchObject({ read: false, page: 2, pageBookmarks: 1 })
+    // Page 17 of another translation says nothing about this one.
+    expect(placeOf('3')).toMatchObject({ read: false, page: 0 })
+    expect(await browser.call('collections.list', undefined)).toMatchObject([{ name: 'Gardens', count: 1 }])
+    // Once more changes nothing, and never takes anything back.
+    await browser.call('chapters.setRead', { ids: [placeOf('3').id], read: true })
+    await browser.call('import.library', undefined, [await browser.send(JSON.stringify(data))])
+    expect(await browser.call('library.list', undefined)).toMatchObject([{ readCount: 2 }])
   })
 
   it('can’t be larger than they may be', async () => {
