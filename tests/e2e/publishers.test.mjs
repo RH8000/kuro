@@ -135,7 +135,7 @@ test('Kuro follows the links of a website, and says when that skips part of the 
   // The list takes its room from the website instead of lying under it.
   await expect.poll(async () => (await websitePlace(app)).x).toBe(368)
   const list = page.getByRole('complementary', { name: 'Chapters' })
-  await list.getByText('111 free').waitFor()
+  await list.getByText('111 readable').waitFor()
   await list.getByLabel('Find a chapter').fill('2')
   await list.getByRole('button', { name: /^Chapter 2(?!\d)/ }).first().click()
   // It is on both websites, and someone who is reading on this one stays there.
