@@ -1,10 +1,11 @@
 import { ArrowLeft, CloudOff, RotateCw, TriangleAlert, Undo2 } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ComponentProps, type ComponentType, type ReactNode } from 'react'
 import { chapterName, isOfficial } from '@shared/chapters'
 import { AppError } from '@shared/errors'
 import type { ReadingSession } from '@shared/reading-session'
 import { readableOn } from '@shared/themes'
 import type { ReaderPayload } from '@shared/types'
+import { openElsewhere } from '@/lib/actions'
 import { call, listen, messageOf } from '@/lib/api'
 import { openDialog } from '@/lib/dialogs'
 import { navigation, saveSession } from '@/lib/navigation'
@@ -19,10 +20,14 @@ import { takeAhead } from './ahead'
 import { useImmersion } from './immersion'
 import { useControls } from './input'
 import { useNotice } from './Notice'
-import { Official } from './Official'
 import { useReaderOptions } from './options'
 import type { Beginning } from './stage'
 import { useSitting } from './tracking'
+
+// Websites can't show a publisher's pages inside their own, and the app can.
+const Official = lazy(
+  (): Promise<{ default: ComponentType<ComponentProps<typeof import('./Official').Official>> }> => (__WEB__ ? import('@web/reader/Away') : import('./Official').then((module) => ({ default: module.Official })))
+)
 
 interface Opened {
   payload: ReaderPayload
@@ -98,7 +103,15 @@ export default function Reader({ chapterId, at }: { chapterId: string; at?: numb
   const { colors } = useTheme()
   const ready = payload?.chapter.id === chapterId
 
-  const open = useCallback((id: string, page?: number) => navigation.replace({ page: 'reader', chapterId: id, ...(page === undefined ? {} : { at: page }) }), [])
+  const listed = useRef(payload?.chapters)
+  useEffect(() => {
+    listed.current = payload?.chapters
+  })
+  const open = useCallback((id: string, page?: number) => {
+    const target = __WEB__ ? listed.current?.find((chapter) => chapter.id === id) : undefined
+    if (target?.access === 'site') openElsewhere(target)
+    navigation.replace({ page: 'reader', chapterId: id, ...(page === undefined ? {} : { at: page }) })
+  }, [])
   const leave = () => {
     if (navigation.canGoBack()) navigation.back()
     else navigation.replace(payload ? { page: 'manga', id: payload.manga.id } : { page: 'home' })
@@ -167,7 +180,9 @@ export default function Reader({ chapterId, at }: { chapterId: string; at?: numb
       {opened &&
         (official ? (
           // Goes on showing the website while the next chapter is looked up, if that will be there too.
-          <Official payload={opened.payload} session={session} hidden={!ready && (error !== null || !coming || !isOfficial(coming))} onOpen={open} onLeave={leave} />
+          <Suspense fallback={null}>
+            <Official key={__WEB__ ? opened.payload.chapter.id : undefined} payload={opened.payload} session={session} hidden={!ready && (error !== null || !coming || !isOfficial(coming))} onOpen={open} onLeave={leave} />
+          </Suspense>
         ) : (
           <div key={opened.payload.chapter.id} className="absolute inset-0 animate-fade-in">
             <ChapterView {...opened} session={session} options={options} controls={controls} immersion={immersion} notice={notice} say={say} leaving={!ready} onOpen={open} onLeave={leave} saverRef={saver} />

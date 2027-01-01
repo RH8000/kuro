@@ -7,6 +7,7 @@ import type { ReadingSession, SessionSummary } from '@shared/reading-session'
 import type { Chapter, ReaderPayload } from '@shared/types'
 import { Cover } from '@/components/Cover'
 import { addToLibrary, openWebsite, rateManga } from '@/lib/actions'
+import { isWeb } from '@/lib/platform'
 import { useManga } from '@/lib/query'
 import { useSection } from '@/lib/settings'
 import { useWindow } from '@/lib/window'
@@ -129,7 +130,7 @@ function UpNext({ chapter, payload, gap, active, left, seconds, onOpen }: UpNext
       <Button ref={button} variant="primary" size="lg" onClick={onOpen} className="relative mt-4 w-full overflow-hidden">
         {left !== null && <span aria-hidden className="absolute inset-0 origin-left bg-on-accent/16" style={{ animation: `fill-up ${seconds}s linear both` }} />}
         <span className="relative flex items-center gap-2">
-          Next chapter <ArrowRight size={18} />
+          Next chapter {isWeb && !isReadable(chapter) ? <ExternalLink size={17} /> : <ArrowRight size={18} />}
         </span>
       </Button>
       <p aria-live="polite" className="mt-2 h-4 text-center text-xs text-faint tabular-nums">

@@ -88,12 +88,23 @@ export async function startReading(card: Continuing): Promise<void> {
   navigation.read(chapterId)
 }
 
+/** The chapter that was last opened in a tab of its own. */
+let elsewhere: string | null = null
+
+/** Opens a chapter on the website of its publisher. Only works in answer to a click or key, or the browser blocks it. */
+export function openElsewhere({ id, externalUrl }: Pick<Chapter, 'id' | 'externalUrl'>): void {
+  elsewhere = id
+  void openWebsite(externalUrl)
+}
+
+export const wasOpenedElsewhere = (id: string): boolean => elsewhere === id
+
 /**
  * Opens a chapter in the reader. On the website, a publisher's page can't be shown inside another one, so it
  * gets a tab of its own, and the reader says where somebody is for when they come back.
  */
 export function openChapter({ id, access, externalUrl }: Pick<Chapter, 'id' | 'access' | 'externalUrl'>): void {
-  if (isWeb && access === 'site') void openWebsite(externalUrl)
+  if (isWeb && access === 'site') openElsewhere({ id, externalUrl })
   navigation.read(id)
 }
 

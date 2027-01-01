@@ -20,28 +20,33 @@ import { ClaimForm, Form, NameField, PasswordField, RecoverForm, RecoveryCode, S
 
 export default function Account() {
   const account = useSession((state) => state.account)
+  // Kept here, because a guest who has just become somebody is shown another page below.
+  const [code, setCode] = useState<string | null>(null)
   if (!account) return null
   return (
     <>
-      {account.name === null ? <Guest /> : <Named account={account} name={account.name} />}
+      {account.name === null ? <Guest onClaimed={setCode} /> : <Named account={account} name={account.name} />}
       <Install isGuest={account.name === null} />
+      <Dialog open={code !== null} onClose={() => setCode(null)} title="Keep this code" sticky className="max-w-md">
+        {code && <RecoveryCode code={code} onDone={() => setCode(null)} />}
+      </Dialog>
     </>
   )
 }
 
 // ─── Guests ─────────────────────────────────────────────────────────────────
 
-function Guest() {
+function Guest({ onClaimed }: { onClaimed: (code: string) => void }) {
   const { data: library = [] } = useLibrary()
   const { data: collections = [] } = useCollections()
   const [open, setOpen] = useState<'claim' | 'signIn' | 'recover' | null>(null)
-  const [recovery, setRecovery] = useState<{ code: string; isOther: boolean } | null>(null)
+  const [recovery, setRecovery] = useState<string | null>(null)
   const canBring = library.length + collections.length > 0
 
   const close = () => {
     setOpen(null)
     // Somebody has been let in to another library, and this page still shows the old one.
-    if (recovery?.isOther) startOver('/')
+    if (recovery) startOver('/')
     setRecovery(null)
   }
   const forget = async () => {
@@ -75,16 +80,16 @@ function Guest() {
       </Group>
 
       <Dialog open={recovery !== null} onClose={close} title="Keep this code" sticky className="max-w-md">
-        {recovery && <RecoveryCode code={recovery.code} onDone={close} />}
+        {recovery && <RecoveryCode code={recovery} onDone={close} />}
       </Dialog>
-      <Dialog open={open === 'claim' && !recovery} onClose={close} title="Keep this library" description="Everything stays as it is. From then on, you can sign in from anywhere." className="max-w-md">
-        <ClaimForm onClaimed={(code) => setRecovery({ code, isOther: false })} />
+      <Dialog open={open === 'claim'} onClose={close} title="Keep this library" description="Everything stays as it is. From then on, you can sign in from anywhere." className="max-w-md">
+        <ClaimForm onClaimed={onClaimed} />
       </Dialog>
       <Dialog open={open === 'signIn'} onClose={close} title="Sign in" className="max-w-md">
         <SignInForm canBring={canBring} onForgotten={() => setOpen('recover')} />
       </Dialog>
       <Dialog open={open === 'recover' && !recovery} onClose={close} title="Set a new password" className="max-w-md">
-        <RecoverForm onBack={() => setOpen('signIn')} onRecovered={(code) => setRecovery({ code, isOther: true })} />
+        <RecoverForm onBack={() => setOpen('signIn')} onRecovered={setRecovery} />
       </Dialog>
     </>
   )

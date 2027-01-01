@@ -52,6 +52,8 @@ export interface Visitor {
 export async function visit(site: TestWebsite, screen: Screen = 'desktop'): Promise<Visitor> {
   running ??= chromium.launch({ channel: 'msedge', headless: true })
   const context = await (await running).newContext({ ...SCREENS[screen], baseURL: site.url })
+  // Other websites are only ever opened in tabs of their own, and no test goes out to them.
+  await context.route((url) => url.origin !== new URL(site.url).origin && url.protocol.startsWith('http'), (route) => route.fulfill({ contentType: 'text/html', body: '<title>Somewhere else</title>' }))
   const problems: string[] = []
   onCleanup(async () => {
     await context.close()
