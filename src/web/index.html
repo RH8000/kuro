@@ -17,6 +17,12 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
     <!--splash-style-->
+    <style>
+      /* Only there while nothing else is, in case something got lost on the way. */
+      #late { display: none }
+      #splash + #late { position: fixed; inset: auto 0 10%; z-index: 1000; display: block; visibility: hidden; text-align: center; font: 14px system-ui; color: #a99bff; animation: late 0s 12s forwards }
+      @keyframes late { to { visibility: visible } }
+    </style>
     <script>
       // The colours of the last visit, so that nothing flashes while the rest is on its way. See look.ts.
       try {
@@ -29,6 +35,7 @@
   </head>
   <body>
     <!--splash-->
+    <a id="late" href="">This takes long. Load the page again</a>
     <noscript><p style="position: fixed; inset: auto 0 18%; text-align: center; font: 14px system-ui; padding: 0 10%">Kuro needs JavaScript to run.</p></noscript>
     <div id="root"></div>
     <script type="module" src="./main.tsx"></script>

@@ -109,6 +109,7 @@ it('opens what only its publisher shows in a tab of its own, and goes on from th
   ]
   const visitor = await visit(await openWebsite(await startMangaDex([mockManga('Sword School', { chapters })])))
   const { page, context, go } = visitor
+  await context.route('https://**', (route) => route.fulfill({ contentType: 'text/html', body: '<title>Somewhere else</title>' }))
   const openedBy = async (act: () => Promise<void>) => {
     const tab = context.waitForEvent('page')
     await act()

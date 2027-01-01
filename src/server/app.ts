@@ -172,7 +172,8 @@ export class App {
     if (path.startsWith(`${IMAGES_PATH}/`)) return this.picture(request, response, url)
     if (path.startsWith('/api/')) throw new Refusal(404, 'There is nothing at that address.')
     if (request.method !== 'GET' && request.method !== 'HEAD') throw new Refusal(405, 'That can only be looked at.', { Allow: 'GET, HEAD' })
-    if (!this.visitors.take(address, Date.now())) throw tooFast()
+    // A whole school can be behind one address, and each first visit takes dozens of these small files.
+    if (!this.visitors.take(address, Date.now(), path.startsWith('/assets/') ? 0.05 : 1)) throw tooFast()
     return this.options.site.serve(request, response, decodePath(path))
   }
 

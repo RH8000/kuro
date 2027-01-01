@@ -48,16 +48,14 @@ export interface Visitor {
   again: () => Promise<Visitor>
 }
 
-/** Comes to the website with a browser of its own. Anything it complains about fails the test. */
+/** Comes to the website with a browser of its own, which never gets any further than that. Anything it complains about fails the test. */
 export async function visit(site: TestWebsite, screen: Screen = 'desktop'): Promise<Visitor> {
-  running ??= chromium.launch({ channel: 'msedge', headless: true })
+  running ??= chromium.launch({ channel: 'msedge', headless: true, args: ['--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'] })
   const context = await (await running).newContext({ ...SCREENS[screen], baseURL: site.url })
-  // Other websites are only ever opened in tabs of their own, and no test goes out to them.
-  await context.route((url) => url.origin !== new URL(site.url).origin && url.protocol.startsWith('http'), (route) => route.fulfill({ contentType: 'text/html', body: '<title>Somewhere else</title>' }))
   const problems: string[] = []
   onCleanup(async () => {
     await context.close()
-    expect(problems).toEqual([])
+    expect(problems.join('\n')).toBe('')
   })
   const open = async (): Promise<Visitor> => {
     const page = await context.newPage()
@@ -74,7 +72,9 @@ export async function visit(site: TestWebsite, screen: Screen = 'desktop'): Prom
       isTouch,
       go: async (path) => {
         await page.goto(path)
-        await page.waitForFunction(() => !document.getElementById('splash'))
+        await page.waitForFunction(() => !document.getElementById('splash')).catch(async (error: Error) => {
+          throw new Error(`${path} never opened: ${await page.evaluate(() => document.body.innerText.slice(0, 300))}\n${error.message}`)
+        })
       },
       call: async (channel, input) => {
         const result = (await page.evaluate(
