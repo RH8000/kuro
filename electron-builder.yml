@@ -1,0 +1,72 @@
+appId: com.rh8.kuro
+productName: Kuro
+executableName: Kuro
+copyright: Copyright © 2026 RH8
+directories:
+  buildResources: build
+  output: release
+# Reuse the exact Electron installed by npm ci. Both native packages ship
+# prebuilt Windows x64 bindings compatible with Electron and Node.
+electronDist: node_modules/electron/dist
+npmRebuild: false
+asar: true
+files:
+  - out/**/*
+  - '!out/**/licenses.json'
+  - resources/icon.ico
+  - resources/icon.png
+  - '!node_modules/better-sqlite3/{deps,src}/**/*'
+  - '!node_modules/better-sqlite3/prebuilds/{darwin-*,linux*,win32-arm64}.node'
+  - '!node_modules/sharp/src/**/*'
+  - '!node_modules/node-unrar-js/esm/**/*'
+  - '!node_modules/@hyzyla/pdfium/dist/*base64*'
+  - '!node_modules/@hyzyla/pdfium/dist/worker/**/*'
+  - '!node_modules/**/*.map'
+asarUnpack:
+  - node_modules/better-sqlite3/prebuilds/win32-x64.node
+  - node_modules/@img/sharp-win32-x64/lib/**/*
+  - node_modules/node-unrar-js/dist/js/unrar.wasm
+  - node_modules/@hyzyla/pdfium/dist/pdfium.wasm
+extraFiles:
+  - THIRD-PARTY-LICENSES.txt
+electronFuses:
+  runAsNode: false
+  enableCookieEncryption: true
+  enableNodeOptionsEnvironmentVariable: false
+  enableNodeCliInspectArguments: false
+  enableEmbeddedAsarIntegrityValidation: true
+  onlyLoadAppFromAsar: true
+  grantFileProtocolExtraPrivileges: false
+win:
+  icon: build/icon.ico
+  requestedExecutionLevel: asInvoker
+  target:
+    - target: nsis
+      arch: [x64]
+nsis:
+  artifactName: Kuro-Setup.exe
+  oneClick: false
+  perMachine: false
+  allowElevation: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Kuro
+  deleteAppDataOnUninstall: false
+  installerIcon: build/icon.ico
+  uninstallerIcon: build/icon.ico
+  installerHeader: build/installerHeader.bmp
+  installerSidebar: build/installerSidebar.bmp
+  uninstallerSidebar: build/uninstallerSidebar.bmp
+  runAfterFinish: true
+# `npm run dist` packages this one in a separate pass that names the program inside Kuro-App.exe.
+# Windows' Auto HDR takes any Kuro.exe for a game and spoils its colours. The installer can opt out
+# for the folder it installs to, but this version unpacks to a new folder every time.
+portable:
+  artifactName: Kuro-Portable.exe
+  splashImage: build/portableSplash.bmp
+  # Gives every launch a folder of its own, so opening Kuro twice cannot delete files the first
+  # window is using. Electron Builder 26.18 documents `false` for this, but only `true` does it.
+  unpackDirName: true
+  # `useZip` was measured too: later launches are quicker, but antivirus software reads the whole
+  # archive before a new copy starts, which leaves the screen empty for much longer.
