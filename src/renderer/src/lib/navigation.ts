@@ -33,10 +33,14 @@ export type Route =
   | { page: 'reader'; chapterId: string; at?: number }
   /** A publisher's website, inside Kuro. */
   | { page: 'site'; url: string }
+  /** The rest is only on the website: running it, and addresses that lead nowhere. */
+  | { page: 'admin'; section: string }
+  | { page: 'setup' }
+  | { page: 'missing' }
 
 export type PageName = Route['page']
 
-interface Entry {
+export interface Entry {
   key: number
   route: Route
   scroll: number
@@ -54,8 +58,9 @@ interface Navigation {
 
 const MAX_ENTRIES = 60
 
-let nextKey = 1
-const entry = (route: Route): Entry => ({ key: nextKey++, route, scroll: 0, state: {} })
+/** Begins with the time, so that entries from before the page was loaded again can stay next to new ones. */
+let nextKey = Date.now()
+export const entry = (route: Route): Entry => ({ key: nextKey++, route, scroll: 0, state: {} })
 const same = (a: Route, b: Route) => JSON.stringify(a) === JSON.stringify(b)
 
 export const useNavigation = create<Navigation>()((set, get) => ({
@@ -203,7 +208,10 @@ const PAGES: Record<PageName, (route: Record<string, unknown>) => Route | null> 
   manga: ({ id }) => (typeof id === 'string' ? { page: 'manga', id } : null),
   reader: ({ chapterId, at }) =>
     typeof chapterId === 'string' ? { page: 'reader', chapterId, ...(Number.isInteger(at) ? { at: at as number } : {}) } : null,
-  site: ({ url }) => (typeof url === 'string' && publisherOf(url) ? { page: 'site', url } : null)
+  site: ({ url }) => (typeof url === 'string' && publisherOf(url) ? { page: 'site', url } : null),
+  admin: () => null,
+  setup: () => null,
+  missing: () => null
 }
 
 /** Turns whatever was stored last time into a screen, or null if it no longer makes sense. */

@@ -31,12 +31,14 @@ export interface ButtonProps extends Omit<ComponentProps<'button'>, 'type'> {
   icon?: LucideIcon
   /** Shows activity and ignores clicks. */
   busy?: boolean
+  /** Sends the form it is in. */
+  submit?: boolean
   children: ReactNode
 }
 
-export function Button({ variant = 'secondary', size = 'md', icon: Icon, busy, className, children, disabled, ...props }: ButtonProps) {
+export function Button({ variant = 'secondary', size = 'md', icon: Icon, busy, submit, className, children, disabled, ...props }: ButtonProps) {
   return (
-    <button type="button" className={cn(BASE, VARIANTS[variant], SIZES[size], className)} disabled={disabled || busy} {...props}>
+    <button type={submit ? 'submit' : 'button'} className={cn(BASE, VARIANTS[variant], SIZES[size], className)} disabled={disabled || busy} {...props}>
       {busy ? <Drops size={size === 'lg' ? 18 : 15} /> : Icon && <Icon size={size === 'lg' ? 18 : 16} strokeWidth={2} />}
       {children}
     </button>

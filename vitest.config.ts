@@ -1,18 +1,12 @@
-import { resolve } from 'node:path'
 import { defineConfig } from 'vitest/config'
-
-const root = import.meta.dirname
+import { bridges, folders } from './scripts/vite/interface.ts'
 
 /** The same names as in the app. The desktop tests share them. */
-export const alias = {
-  '@shared': resolve(root, 'src/shared'),
-  '@main': resolve(root, 'src/main'),
-  '@server': resolve(root, 'src/server'),
-  '@': resolve(root, 'src/renderer/src')
-}
+export const alias = { ...folders, ...bridges.app }
 
 export default defineConfig({
   resolve: { alias },
+  define: { __WEB__: 'false' },
   test: {
     include: ['tests/unit/**/*.test.ts', 'tests/integration/**/*.test.ts'],
     environment: 'node',

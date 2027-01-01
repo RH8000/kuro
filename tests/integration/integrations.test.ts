@@ -297,7 +297,7 @@ describe('Discord', () => {
     expect(received[0]).toEqual({ op: 0, data: { v: 1, client_id: '1234567890' } })
 
     await kernel.reader.open(chapterId!)
-    await until(() => received.at(-1)!.data.args?.activity !== null, 'the activity')
+    await until(() => Boolean(received.at(-1)!.data.args?.activity), 'the activity')
     expect(received.at(-1)!.data).toMatchObject({ cmd: 'SET_ACTIVITY', args: { activity: { details: 'Reading Shown', state: 'Chapter 1' } } })
 
     await kernel.settings.update({ privacy: { privateMode: true } })

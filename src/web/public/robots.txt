@@ -1,0 +1,6 @@
+# Everything behind the front page belongs to whoever is reading there.
+User-agent: *
+Allow: /$
+Allow: /assets/
+Allow: /icon
+Disallow: /

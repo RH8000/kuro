@@ -25,5 +25,5 @@
     "unicorn/require-post-message-target-origin": "off",
     "typescript/no-unsafe-type-assertion": "off"
   },
-  "ignorePatterns": ["out", "release", "node_modules", "build", "tests/.artifacts"]
+  "ignorePatterns": ["out", "dist", "release", "node_modules", "build", "tests/.artifacts"]
 }

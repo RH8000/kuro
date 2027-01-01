@@ -1,5 +1,6 @@
-import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { rememberScroll, scrollOf, useEntryKey, useRoute, type Route } from '@/lib/navigation'
+import { useCompact } from '@/lib/platform'
 import { useSection } from '@/lib/settings'
 import { Loading } from '@/ui/Drops'
 import { Home } from '@/pages/Home'
@@ -13,16 +14,23 @@ const Discover = lazy(() => import('@/pages/Discover'))
 const Search = lazy(() => import('@/pages/Search'))
 const Library = lazy(() => import('@/pages/Library'))
 const History = lazy(() => import('@/pages/History'))
-const Downloads = lazy(() => import('@/pages/Downloads'))
 const Statistics = lazy(() => import('@/pages/Statistics'))
-const Sources = lazy(() => import('@/pages/Sources'))
-const Opds = lazy(() => import('@/pages/Opds'))
-const SourcePage = lazy(() => import('@/pages/SourcePage'))
 const Collections = lazy(() => import('@/pages/Collections'))
 const CollectionPage = lazy(() => import('@/pages/CollectionPage'))
 const Settings = lazy(() => import('@/pages/settings/Settings'))
 const Profile = lazy(() => import('@/pages/Profile'))
 const Manga = lazy(() => import('@/pages/manga/Manga'))
+
+// What the app keeps on somebody's own computer isn't on the website, and the other way round.
+const nowhere = () => null
+const Downloads: ComponentType = __WEB__ ? nowhere : lazy(() => import('@/pages/Downloads'))
+const Opds: ComponentType<{ sourceId: string; url: string | null; search: string | null }> = __WEB__ ? nowhere : lazy(() => import('@/pages/Opds'))
+const SourcePage: ComponentType<{ sourceId: string; text: string }> = __WEB__ ? nowhere : lazy(() => import('@/pages/SourcePage'))
+const Sources: ComponentType = __WEB__ ? lazy(() => import('@web/pages/Sources')) : lazy(() => import('@/pages/Sources'))
+const Admin: ComponentType<{ section: string }> = __WEB__ ? lazy(() => import('@web/admin/Admin')) : nowhere
+const Setup: ComponentType = __WEB__ ? lazy(() => import('@web/pages/Setup')) : nowhere
+const Missing: ComponentType = __WEB__ ? lazy(() => import('@web/pages/Missing')) : nowhere
+const PhoneBar: ComponentType = __WEB__ ? lazy(() => import('@web/shell/PhoneBar')) : nowhere
 
 function screen(route: Route): ReactNode {
   switch (route.page) {
@@ -58,6 +66,12 @@ function screen(route: Route): ReactNode {
       return <Profile />
     case 'manga':
       return <Manga id={route.id} />
+    case 'admin':
+      return <Admin section={route.section} />
+    case 'setup':
+      return <Setup />
+    case 'missing':
+      return <Missing />
     // These two take over the whole window.
     case 'reader':
     case 'site':
@@ -69,13 +83,14 @@ function screen(route: Route): ReactNode {
 export function Shell() {
   const route = useRoute()
   const entryKey = useEntryKey()
+  const compact = useCompact()
   const [scrolled, setScrolled] = useState(false)
   const [scroller, setScroller] = useState<HTMLElement | null>(null)
 
   return (
     <div className="flex h-full">
       <Artwork />
-      <Sidebar />
+      {!compact && <Sidebar />}
       <div className="@container/shell relative min-w-0 flex-1">
         <TopBar scrolled={scrolled} />
         <ScrollerContext value={scroller}>
@@ -85,6 +100,11 @@ export function Shell() {
             </ErrorBoundary>
           </Scroller>
         </ScrollerContext>
+        {compact && (
+          <Suspense fallback={null}>
+            <PhoneBar />
+          </Suspense>
+        )}
       </div>
     </div>
   )
@@ -117,12 +137,13 @@ function Scroller({ entryKey, onReady, onScrolled, children }: ScrollerProps) {
     })
     const stop = () => retry.disconnect()
     retry.observe(inner.current!)
-    element.addEventListener('wheel', stop, { once: true, passive: true })
+    const own = ['wheel', 'touchmove'] as const
+    for (const event of own) element.addEventListener(event, stop, { once: true, passive: true })
     const timer = setTimeout(stop, 2000)
     return () => {
       stop()
       clearTimeout(timer)
-      element.removeEventListener('wheel', stop)
+      for (const event of own) element.removeEventListener(event, stop)
     }
   }, [entryKey, onReady, onScrolled])
 
@@ -134,9 +155,9 @@ function Scroller({ entryKey, onReady, onScrolled, children }: ScrollerProps) {
         rememberScroll(entryKey, event.currentTarget.scrollTop)
         onScrolled(event.currentTarget.scrollTop > 8)
       }}
-      className="absolute inset-0 overflow-x-hidden overflow-y-auto outline-none [scrollbar-gutter:stable] [&::-webkit-scrollbar-track]:mt-(--k-topbar)"
+      className="absolute inset-0 overflow-x-hidden overflow-y-auto overscroll-contain outline-none [scrollbar-gutter:stable] [&::-webkit-scrollbar-track]:mt-(--k-topbar)"
     >
-      <div ref={inner} className="min-h-full animate-page-in">
+      <div ref={inner} className="min-h-full animate-page-in pb-(--k-bottombar)">
         {children}
       </div>
     </main>

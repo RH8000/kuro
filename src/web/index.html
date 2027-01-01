@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kuro</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="description" content="Kuro is a manga reader for the browser: find something to read, keep a library of your own and carry on where you left off on any device." />
+    <meta name="theme-color" content="#0d0d10" />
+    <meta name="color-scheme" content="dark light" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Kuro" />
+    <meta name="format-detection" content="telephone=no" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <!--splash-style-->
+    <script>
+      // The colours of the last visit, so that nothing flashes while the rest is on its way. See look.ts.
+      try {
+        const look = JSON.parse(localStorage.getItem('kuro.look'))
+        for (const name in look.colors) document.documentElement.style.setProperty(name, look.colors[name])
+        document.documentElement.dataset.scheme = look.scheme
+        document.querySelector('meta[name=theme-color]').content = look.colors['--k-bg']
+      } catch {}
+    </script>
+  </head>
+  <body>
+    <!--splash-->
+    <noscript><p style="position: fixed; inset: auto 0 18%; text-align: center; font: 14px system-ui; padding: 0 10%">Kuro needs JavaScript to run.</p></noscript>
+    <div id="root"></div>
+    <script type="module" src="./main.tsx"></script>
+  </body>
+</html>

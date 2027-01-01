@@ -1,84 +1,19 @@
-import {
-  ChartColumn,
-  Compass,
-  Download,
-  Heart,
-  History,
-  House,
-  Layers,
-  LibraryBig,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Plug,
-  Search,
-  Settings,
-  type LucideIcon
-} from 'lucide-react'
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { motion } from 'motion/react'
 import { useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { APP_NAME } from '@shared/app-info'
 import { Logo } from '@/components/Logo'
 import { Avatar } from '@/components/Avatar'
+import { useIsGuest, useOwnName } from '@/lib/account'
 import { cn } from '@/lib/cn'
-import { navigation, useEntryKey, useNavigation, type PageName, type Route } from '@/lib/navigation'
+import { navigation, useEntryKey } from '@/lib/navigation'
 import { useDownloads } from '@/lib/query'
 import { updateSettings, usePreferences, useProfile, useSection } from '@/lib/settings'
 import { useShortcutLabel, useShortcuts } from '@/lib/shortcuts'
 import { IconButton } from '@/ui/Button'
 import { Ja } from '@/ui/Dialog'
 import { Tooltip } from '@/ui/Tooltip'
-
-interface NavItem {
-  route: Route
-  label: string
-  ja: string
-  icon: LucideIcon
-}
-
-const SECTIONS: { label: string; items: NavItem[] }[] = [
-  {
-    label: 'Main',
-    items: [
-      { route: { page: 'home' }, label: 'Home', ja: 'ホーム', icon: House },
-      { route: { page: 'discover' }, label: 'Discover', ja: '発見', icon: Compass },
-      { route: { page: 'search', text: '' }, label: 'Search', ja: '検索', icon: Search },
-      { route: { page: 'library' }, label: 'My Library', ja: '本棚', icon: LibraryBig }
-    ]
-  },
-  {
-    label: 'Personal',
-    items: [
-      { route: { page: 'favourites' }, label: 'Favourites', ja: 'お気に入り', icon: Heart },
-      { route: { page: 'history' }, label: 'History', ja: '履歴', icon: History },
-      { route: { page: 'downloads' }, label: 'Downloads', ja: '保存済み', icon: Download },
-      { route: { page: 'statistics' }, label: 'Statistics', ja: '記録', icon: ChartColumn }
-    ]
-  },
-  {
-    label: 'Management',
-    items: [
-      { route: { page: 'sources' }, label: 'Sources', ja: '配信元', icon: Plug },
-      { route: { page: 'collections' }, label: 'Collections', ja: 'コレクション', icon: Layers },
-      { route: { page: 'settings', section: 'general' }, label: 'Settings', ja: '設定', icon: Settings }
-    ]
-  }
-]
-
-const PARENTS: Partial<Record<PageName, PageName>> = { opds: 'sources', source: 'sources', collection: 'collections' }
-const PAGES = new Set(SECTIONS.flatMap((section) => section.items.map((item) => item.route.page)))
-
-/** Inside a series, the sidebar keeps pointing at the place it was opened from. */
-function useActivePage(): PageName | null {
-  return useNavigation(({ entries, index }) => {
-    for (let i = index; i >= 0; i--) {
-      const { page } = entries[i]!.route
-      const shown = PARENTS[page] ?? page
-      if (PAGES.has(shown)) return shown
-      if (page === 'profile') return null
-    }
-    return null
-  })
-}
+import { MAIN, PERSONAL, useActivePage, useManagement, type Place } from './places'
 
 function useActiveDownloads(): number {
   const { data } = useDownloads()
@@ -131,7 +66,15 @@ function useSidebar() {
 export function Sidebar() {
   const { narrow, collapsed, sidebarWidth, toggle } = useSidebar()
   const active = useActivePage()
+  const management = useManagement()
+  const sections = [
+    { label: 'Main', items: MAIN },
+    { label: 'Personal', items: PERSONAL },
+    { label: 'Management', items: management }
+  ]
   const profile = useProfile()
+  const name = useOwnName()
+  const isGuest = useIsGuest()
   const version = usePreferences((state) => state.app.version)
   const downloads = useActiveDownloads()
   const toggleLabel = useShortcutLabel('toggleSidebar')
@@ -151,7 +94,7 @@ export function Sidebar() {
       </div>
 
       <div className={cn('flex min-h-0 flex-1 flex-col gap-5 overflow-x-hidden overflow-y-auto py-3 no-scrollbar', collapsed ? 'px-[12px]' : 'px-3')}>
-        {SECTIONS.map((section) => (
+        {sections.map((section) => (
           <div key={section.label}>
             <div className="flex h-6 items-center px-2.5">
               {collapsed ? (
@@ -184,11 +127,11 @@ export function Sidebar() {
             onClick={() => navigation.go({ page: 'profile' })}
             className="flex min-w-0 flex-1 items-center justify-center gap-2.5 rounded-xl p-1.5 text-left transition-colors hover:bg-ink/6"
           >
-            <Avatar profile={profile} size={32} />
+            <Avatar profile={{ ...profile, username: name }} size={32} />
             {!collapsed && (
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-[0.8125rem] leading-tight font-medium">{profile.username}</span>
-                <span className="block text-xs text-faint">Version {version}</span>
+                <span className="block truncate text-[0.8125rem] leading-tight font-medium">{name}</span>
+                <span className="block truncate text-xs text-faint">{isGuest ? 'Only in this browser' : `Version ${version}`}</span>
               </span>
             )}
           </button>
@@ -207,7 +150,7 @@ export function Sidebar() {
   )
 }
 
-function NavButton({ item, active, collapsed, count }: { item: NavItem; active: boolean; collapsed: boolean; count: number }) {
+function NavButton({ item, active, collapsed, count }: { item: Place; active: boolean; collapsed: boolean; count: number }) {
   const { icon: Icon, label, ja, route } = item
   const button = (
     <button

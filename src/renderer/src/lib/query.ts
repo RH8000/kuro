@@ -17,6 +17,7 @@ import type {
   SourceInfo
 } from '@shared/types'
 import { call, listen } from './api'
+import { isWeb } from './platform'
 
 const MINUTE = 60_000
 
@@ -217,7 +218,8 @@ export function useSourceNames(): (id: string) => string {
   }, [data])
 }
 
-export const useDownloads = () => useQuery({ queryKey: ['downloads'], queryFn: () => call('downloads.overview') })
+/** Only the app keeps chapters. On the website there is never anything here. */
+export const useDownloads = () => useQuery({ queryKey: ['downloads'], queryFn: () => call('downloads.overview'), enabled: !isWeb })
 
 export const useDownloadSpeeds = () =>
   useQuery<Record<string, DownloadProgress>>({ queryKey: ['download-speeds'], queryFn: () => ({}), staleTime: Infinity })

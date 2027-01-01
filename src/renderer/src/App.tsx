@@ -1,10 +1,11 @@
 import { AnimatePresence, MotionConfig } from 'motion/react'
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, type ComponentType } from 'react'
 import { DialogHost } from '@/dialogs/DialogHost'
 import { startReading, toggleFavourite } from '@/lib/actions'
 import { listen } from '@/lib/api'
 import { openDialog } from '@/lib/dialogs'
 import { navigation, saveSession, useEntryKey, useRoute } from '@/lib/navigation'
+import { isWeb } from '@/lib/platform'
 import { queryClient } from '@/lib/query'
 import { flushSettings, motionIsReduced, useProfile, useSection, useTheme } from '@/lib/settings'
 import { useShortcuts } from '@/lib/shortcuts'
@@ -19,15 +20,17 @@ import { call } from '@/lib/api'
 import { attempt, toast } from '@/lib/toast'
 
 const Reader = lazy(() => import('@/reader/Reader'))
-const SitePage = lazy(() => import('@/site/SitePage'))
-const NewProfile = lazy(() => import('@/pages/profile/NewProfile'))
+// On the website, publishers' pages open in a tab of their own, and nobody has to make a profile first.
+const SitePage: ComponentType<{ url: string }> = __WEB__ ? () => null : lazy(() => import('@/site/SitePage'))
+const NewProfile: ComponentType = __WEB__ ? () => null : lazy(() => import('@/pages/profile/NewProfile'))
 
 export function App() {
   const route = useRoute()
   const entryKey = useEntryKey()
   const { animationSpeed, reducedMotion } = useSection('appearance')
   const { colors } = useTheme()
-  const newcomer = useProfile().username === ''
+  const nameless = useProfile().username === ''
+  const newcomer = nameless && !isWeb
   const inReader = route.page === 'reader' && !newcomer
 
   useEffect(() => {
@@ -60,7 +63,7 @@ export function App() {
         <DialogHost />
         <MenuHost />
         <Toasts />
-        {!newcomer && <DropZone />}
+        {!newcomer && !__WEB__ && <DropZone />}
       </TooltipProvider>
     </MotionConfig>
   )

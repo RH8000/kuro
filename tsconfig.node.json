@@ -5,9 +5,12 @@
     "types": ["node", "electron-vite/node"],
     "allowImportingTsExtensions": true,
     "paths": {
+      "@bridge": ["./src/renderer/src/lib/bridge.ts"],
       "@shared/*": ["./src/shared/*"],
       "@main/*": ["./src/main/*"],
-      "@server/*": ["./src/server/*"]
+      "@server/*": ["./src/server/*"],
+      "@web/*": ["./src/web/*"],
+      "@/*": ["./src/renderer/src/*"]
     }
   },
   "include": [
@@ -16,7 +19,10 @@
     "src/preload/**/*",
     "src/shared/**/*",
     "tests/**/*.ts",
+    "scripts/vite/*.ts",
     "electron.vite.config.ts",
+    "vite.server.config.ts",
+    "vite.web.config.ts",
     "vitest.config.ts"
   ]
 }

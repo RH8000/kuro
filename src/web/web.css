@@ -1,0 +1,57 @@
+/* The styles of the app, and what browsers need on top of them. */
+@import '../renderer/src/app.css';
+@source '.';
+
+@layer base {
+  html {
+    /* Turning a phone is no reason to make the text larger. */
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overscroll-behavior: none;
+  }
+
+  /* A long press opens Kuro's own menus. */
+  img,
+  a,
+  button {
+    -webkit-touch-callout: none;
+  }
+
+  /* Browsers wait for a second tap wherever it could mean "closer". */
+  a,
+  button,
+  input,
+  label,
+  select,
+  textarea,
+  [role='slider'] {
+    touch-action: manipulation;
+  }
+
+  /* Links that look like the buttons they stand in for. */
+  a {
+    cursor: default;
+    -webkit-user-drag: none;
+  }
+
+  /* iPhones move the whole page closer to fields with smaller text. */
+  @media (hover: none) {
+    input:not([type='range'], [type='checkbox'], [type='radio'], [type='color']),
+    textarea,
+    select {
+      font-size: max(16px, 1rem);
+    }
+  }
+
+  /* Firefox has its own way of saying this. */
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in srgb, var(--k-text-muted) 40%, transparent) transparent;
+    }
+  }
+}

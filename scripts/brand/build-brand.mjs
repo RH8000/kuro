@@ -1,9 +1,10 @@
 /**
- * Draws the app icon and the installer artwork from src/shared/logo.ts.
+ * Draws the app icon, the installer artwork and the icons of the website from src/shared/logo.ts.
  *
  *   npm run brand
  *
- * Writes resources/icon.ico, resources/icon.png and everything electron-builder expects in build/.
+ * Writes resources/icon.ico, resources/icon.png, everything electron-builder expects in build/, and
+ * what browsers look for in src/web/public/.
  */
 
 import { mkdirSync, writeFileSync } from 'node:fs'
@@ -14,7 +15,8 @@ import { LOGO_GRID, logoMarkup } from '../../src/shared/logo.ts'
 const root = join(import.meta.dirname, '../..')
 const build = join(root, 'build')
 const resources = join(root, 'resources')
-for (const folder of [build, resources]) mkdirSync(folder, { recursive: true })
+const website = join(root, 'src/web/public')
+for (const folder of [build, resources, website]) mkdirSync(folder, { recursive: true })
 
 const INK = '#FFFFFF'
 const PURPLE = '#8B5CF6'
@@ -105,8 +107,7 @@ async function bitmapEntry(size) {
   return Buffer.concat([header, body, mask])
 }
 
-async function buildIcon() {
-  const sizes = [16, 20, 24, 32, 40, 48, 64, 128, 256]
+async function buildIcon(sizes) {
   const images = await Promise.all(sizes.map((size) => (size < 128 ? bitmapEntry(size) : render(iconSvg(size)).png().toBuffer())))
   const directory = Buffer.alloc(6 + 16 * sizes.length)
   directory.writeUInt16LE(1, 2)
@@ -175,7 +176,7 @@ const portable = `<svg xmlns="http://www.w3.org/2000/svg" width="310" height="18
   <path d="M0 187H310" stroke="${PURPLE}" stroke-width="2"/>
 </svg>`
 
-const icon = await buildIcon()
+const icon = await buildIcon([16, 20, 24, 32, 40, 48, 64, 128, 256])
 writeFileSync(join(resources, 'icon.ico'), icon)
 writeFileSync(join(build, 'icon.ico'), icon)
 await render(iconSvg(512)).png().toFile(join(resources, 'icon.png'))
@@ -184,6 +185,20 @@ writeFileSync(join(build, 'installerSidebar.bmp'), sidebarBitmap)
 writeFileSync(join(build, 'uninstallerSidebar.bmp'), sidebarBitmap)
 writeFileSync(join(build, 'installerHeader.bmp'), await bitmap(header, 150, 57))
 writeFileSync(join(build, 'portableSplash.bmp'), await bitmap(portable, 310, 188))
+
+// ─── Website ────────────────────────────────────────────────────────────────
+
+/** Fills the whole square. Phones cut their own shape out of it, so the mark keeps its distance from the edges. */
+const full = (size, share) => `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 256 256">${defs}
+  <rect width="256" height="256" fill="url(#tile)"/>
+  ${mark(128 - 128 * share, 128 - 130 * share, 256 * share)}
+</svg>`
+
+writeFileSync(join(website, 'favicon.ico'), await buildIcon([16, 32, 48]))
+writeFileSync(join(website, 'icon.svg'), `${tile(256).replace(/\n\s*/g, '')}\n`)
+await render(full(180, 0.66)).png().toFile(join(website, 'apple-touch-icon.png'))
+for (const size of [192, 512]) await render(tile(size)).png().toFile(join(website, `icon-${size}.png`))
+await render(full(512, 0.54)).png().toFile(join(website, 'icon-maskable.png'))
 
 // ─── Contact sheet, for checking the result by eye ──────────────────────────
 
@@ -202,4 +217,4 @@ if (process.argv[2]) {
   await sharp({ create: { width: x, height: 780, channels: 3, background: '#3A4252' } }).composite(layers).png().toFile(process.argv[2])
 }
 
-console.log('Icon and installer artwork written to resources/ and build/.')
+console.log('Icons and installer artwork written to resources/, build/ and src/web/public/.')

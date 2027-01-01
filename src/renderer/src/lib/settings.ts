@@ -161,6 +161,9 @@ usePreferences.subscribe((state, previous) => {
 })
 systemReducedMotion.addEventListener('change', () => apply(usePreferences.getState()))
 
+/** For what is on screen before anybody's own settings are known. */
+export const applyDefaults = (): void => apply(usePreferences.getState())
+
 export function loadPreferences(start: Bootstrap): void {
   const { settings, themes, profile, version, isPortable, isDevelopment } = start
   const { hardwareAcceleration } = settings.general

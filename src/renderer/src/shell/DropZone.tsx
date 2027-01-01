@@ -1,3 +1,4 @@
+import { bridge } from '@bridge'
 import { FileDown } from 'lucide-react'
 import { AnimatePresence, motion } from 'motion/react'
 import { useEffect, useState } from 'react'
@@ -53,7 +54,7 @@ export function DropZone() {
           .then((text) => openDialog({ kind: 'source', text }))
         return
       }
-      const paths = window.kuro.pathsForFiles([...dataTransfer.files])
+      const paths = bridge.pathsForFiles([...dataTransfer.files])
       if (paths.length) {
         openDialog({ kind: 'import', tab: 'files', paths })
         return

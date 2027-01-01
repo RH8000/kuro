@@ -1,6 +1,11 @@
-@import 'tailwindcss';
+@import 'tailwindcss' source(none);
 @import '@fontsource-variable/geist';
 @import '@fontsource-variable/inter';
+/* Only what is next to this file. The website adds its own. */
+@source '.';
+
+/* Devices without a pointer that could rest on something. */
+@custom-variant touch (@media (hover: none));
 
 /* Every colour in the interface comes from the active theme, which is written onto the html element. */
 @theme inline {
@@ -29,6 +34,7 @@
 
   --font-sans: var(--k-font), 'Segoe UI Variable Text', 'Segoe UI', 'Yu Gothic UI', 'Meiryo', sans-serif;
   --radius-card: var(--k-radius);
+  --spacing-gutter: var(--k-gutter);
   --default-transition-duration: calc(160ms / var(--k-speed));
   --default-transition-timing-function: cubic-bezier(0.2, 0, 0.2, 1);
   --ease-swift: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -45,6 +51,8 @@
   --animate-dialog-in: dialog-in calc(220ms / var(--k-speed)) cubic-bezier(0.2, 0.9, 0.3, 1);
   --animate-dialog-out: dialog-out calc(130ms / var(--k-speed)) ease-in forwards;
   --animate-page-in: page-in calc(240ms / var(--k-speed)) cubic-bezier(0.2, 0.7, 0.2, 1);
+  --animate-sheet-in: sheet-in calc(280ms / var(--k-speed)) cubic-bezier(0.2, 0.8, 0.2, 1);
+  --animate-sheet-out: sheet-out calc(190ms / var(--k-speed)) ease-in forwards;
 }
 
 @keyframes pop-in {
@@ -87,6 +95,16 @@
     transform: translateY(8px);
   }
 }
+@keyframes sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-out {
+  to {
+    transform: translateY(100%);
+  }
+}
 @keyframes grow-up {
   from {
     transform: scaleY(0);
@@ -121,7 +139,22 @@
   --k-radius: 12px;
   --k-speed: 1;
   --k-cover: 172px;
-  --k-topbar: 56px;
+  /** Covers in a row that is moved sideways. */
+  --k-shelf: var(--k-cover);
+  --k-topbar: calc(56px + env(safe-area-inset-top, 0px));
+  /** What lies over the end of a page on phones. */
+  --k-bottombar: 0px;
+  /** Room at the sides of a page. */
+  --k-gutter: 2rem;
+}
+
+/* Phones. The same width as in lib/platform.ts. */
+@media (width < 40rem) {
+  :root {
+    --k-shelf: calc(var(--k-cover) * 0.68);
+    --k-bottombar: calc(56px + env(safe-area-inset-bottom, 0px));
+    --k-gutter: 1rem;
+  }
 }
 
 @layer base {
