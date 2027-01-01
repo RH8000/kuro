@@ -68,6 +68,11 @@ export class SourceRegistry {
 
   private constructor(private readonly options: RegistryOptions) {}
 
+  /** Whoever runs the server decides which sources there are. */
+  get isShared(): boolean {
+    return this.options.adapters !== undefined
+  }
+
   static async create(options: RegistryOptions): Promise<SourceRegistry> {
     const registry = new SourceRegistry(options)
     const builtIn: SourceAdapter[] = options.adapters ?? [

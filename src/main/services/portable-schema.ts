@@ -9,8 +9,8 @@ const text = (max: number) => z.string().max(max)
 const names = z.array(text(300)).max(300)
 const time = z.number().int().nullable()
 const webAddress = text(2000).regex(/^https?:\/\//i).nullable()
-/** Covers from a person's own catalogue are stored without the name of the server. */
-const coverAddress = text(2000).regex(/^(?:https?:\/\/|\{server\}\/)/i).nullable()
+/** Covers from a person's own catalogue are stored without the name of the server, and those of the website by what they belong to. */
+const coverAddress = text(2000).regex(/^(?:https?:\/\/|\{server\}\/|cover:[\w-]+\/)/i).nullable()
 
 const mangaStatus = z.enum(['ongoing', 'completed', 'hiatus', 'cancelled', 'unknown'])
 const libraryStatus = z.enum(['reading', 'plan_to_read', 'completed', 'on_hold', 'dropped'])

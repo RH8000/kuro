@@ -49,7 +49,9 @@ export class ImageService {
     return this.once(key, async () => {
       if (row.custom_cover) {
         const original = () => this.asset(row.custom_cover!)
-        return size === 'full' ? original() : this.cached(key, async () => this.shrink(await original(), size))
+        if (size === 'full') return original()
+        // What everyone shares has no place for somebody's own pictures.
+        return this.keepsCovers ? this.cached(key, async () => this.shrink(await original(), size)) : this.shrink(await original(), size)
       }
       if (!row.cover_url) throw new AppError('not-found', 'That series has no cover.')
       const url = row.cover_url

@@ -1,6 +1,6 @@
 import { canOpen, chapterLabel, coverageOf, summariseProgress } from '@shared/chapters'
 import { titleKey } from '@shared/filenames'
-import { LOCAL_SOURCE, makeId } from '@shared/ids'
+import { KURO_SOURCE, LOCAL_SOURCE, makeId } from '@shared/ids'
 import type { ReaderSettings, TitlePreference } from '@shared/settings'
 import { chooseTitle, originalTitleOf } from '@shared/titles'
 import type {
@@ -188,7 +188,7 @@ export class MangaRepo {
       notifyUpdates: row.notify_updates === 1,
       longStrip: row.long_strip === 1,
       volumeOrder: row.volume_order === 1,
-      canDownload: row.source_id !== LOCAL_SOURCE,
+      canDownload: row.source_id !== LOCAL_SOURCE && row.source_id !== KURO_SOURCE,
       isLocal: row.source_id === LOCAL_SOURCE
     }
   }

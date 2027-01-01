@@ -8,6 +8,7 @@ import { setImmediate as breathe } from 'node:timers/promises'
 import { checkTitle } from '@shared/content-filter'
 import { KURO_SOURCE } from '@shared/ids'
 import type { SourceManga } from '@shared/types'
+import type { HiddenTitle } from '@shared/web-api'
 import { findMatch, kindOf, namesOf, type Match } from './match'
 import { coverageByLanguage, mergeChapters, mergeDetails, type MergedChapter, type Part } from './merge'
 import { coverRef, editionIdFor } from './refs'
@@ -15,15 +16,6 @@ import type { ChapterList, Listing, Store } from './store'
 
 const MAX_LISTS = 300
 const MAX_MERGED = 200
-
-/** A title somebody with a say in it wants to be left out. */
-export interface HiddenTitle {
-  sourceId: string
-  key: string
-  title: string
-  reason: string
-  at: number
-}
 
 /** Its chapters have been listed, and one of them has been opened where that is possible. */
 export const isSettled = (listing: Listing): boolean => listing.chapterHash !== null && (listing.proof !== null || listing.proveAt === null)

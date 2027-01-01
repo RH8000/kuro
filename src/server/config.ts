@@ -12,8 +12,8 @@ export interface Config {
   port: number
   /** Where people find the website, without a slash at the end. */
   publicUrl: URL
-  /** Something in front of Kuro takes the requests and says who they came from. */
-  trustProxy: boolean
+  /** How many servers in front of Kuro pass requests on, each of which says who it got them from. */
+  proxies: number
   /** Kuro's own certificate, for running without anything in front of it. */
   tls: { cert: string; key: string } | null
   dataDirectory: string
@@ -41,10 +41,6 @@ export interface Config {
   contact: string | null
 }
 
-const flag = z
-  .enum(['1', '0', 'true', 'false', 'yes', 'no', ''])
-  .default('')
-  .transform((value) => ['1', 'true', 'yes'].includes(value))
 const list = (fallback: string) =>
   z
     .string()
@@ -61,7 +57,7 @@ const schema = z.object({
   KURO_HOST: z.string().default('127.0.0.1'),
   KURO_PORT: number(8420, 0, 65_535),
   KURO_PUBLIC_URL: z.url({ protocol: /^https?$/ }).optional(),
-  KURO_TRUST_PROXY: flag,
+  KURO_PROXIES: number(0, 0, 5).pipe(z.int()),
   KURO_TLS_CERT: text,
   KURO_TLS_KEY: text,
   KURO_DATA_DIR: z.string().default('kuro-data'),
@@ -98,7 +94,7 @@ export function readConfig(environment: Record<string, string | undefined>, webD
     host: env.KURO_HOST,
     port: env.KURO_PORT,
     publicUrl,
-    trustProxy: env.KURO_TRUST_PROXY,
+    proxies: env.KURO_PROXIES,
     tls,
     dataDirectory: resolve(env.KURO_DATA_DIR),
     webDirectory: env.KURO_WEB_DIR ? resolve(env.KURO_WEB_DIR) : webDirectory,

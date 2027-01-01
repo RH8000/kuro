@@ -285,12 +285,12 @@ describe('the server’s own network', () => {
 
 describe('the settings of a server', () => {
   it('has sensible ones without any', () => {
-    expect(readConfig({}, '/web')).toMatchObject({ host: '127.0.0.1', port: 8420, trustProxy: false, tls: null, access: 'open', languages: ['en'], registryMinutes: 5, webDirectory: '/web' })
+    expect(readConfig({}, '/web')).toMatchObject({ host: '127.0.0.1', port: 8420, proxies: 0, tls: null, access: 'open', languages: ['en'], registryMinutes: 5, webDirectory: '/web' })
   })
 
   it('insists on encryption for everyone else', () => {
     expect(() => readConfig({ KURO_PUBLIC_URL: 'http://kuro.example' }, '/web')).toThrow('https://')
-    expect(readConfig({ KURO_PUBLIC_URL: 'https://kuro.example', KURO_TRUST_PROXY: '1' }, '/web')).toMatchObject({ trustProxy: true })
+    expect(readConfig({ KURO_PUBLIC_URL: 'https://kuro.example', KURO_PROXIES: '1' }, '/web')).toMatchObject({ proxies: 1 })
     expect(() => readConfig({ KURO_TLS_CERT: 'cert.pem' }, '/web')).toThrow('only work together')
   })
 

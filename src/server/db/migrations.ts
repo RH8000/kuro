@@ -15,12 +15,16 @@ export const ACCOUNTS: Migration[] = [
       CREATE TABLE users (
         id           TEXT PRIMARY KEY,
         -- Null for guests, who can have a library without telling anyone who they are.
-        name         TEXT COLLATE NOCASE UNIQUE,
+        name         TEXT,
+        -- The same for every way of writing the name.
+        name_key     TEXT UNIQUE,
         password     TEXT,
         recovery     TEXT,
         role         TEXT NOT NULL DEFAULT 'reader',
         created_at   INTEGER NOT NULL,
-        seen_at      INTEGER NOT NULL
+        seen_at      INTEGER NOT NULL,
+        -- There is something in the library that somebody would miss.
+        used         INTEGER NOT NULL DEFAULT 0
       ) STRICT;
       CREATE INDEX users_seen ON users (seen_at);
 
@@ -41,6 +45,7 @@ export const ACCOUNTS: Migration[] = [
         created_by   TEXT REFERENCES users (id) ON DELETE SET NULL,
         created_at   INTEGER NOT NULL,
         expires_at   INTEGER NOT NULL,
+        -- Empty again once a guest is gone, and then the invitation still stands.
         used_by      TEXT REFERENCES users (id) ON DELETE SET NULL,
         used_at      INTEGER
       ) STRICT;

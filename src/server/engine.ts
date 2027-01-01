@@ -28,7 +28,7 @@ export interface EngineOptions {
   fetch: FetchLike
   languages: string[]
   indexSize: number
-  registry: { url: string; minutes: number; allowedHosts?: readonly string[] }
+  registry: { url: string; minutes: number; hasWebhook?: boolean; allowedHosts?: readonly string[] }
   standIns?: StandIns
   builtInFor?: HubOptions['builtInFor']
   now?: () => number

@@ -7,7 +7,7 @@ import type { ImageData, MangaPage, OpenChapter, ProviderShelf, SourceAdapter, S
 import { APP_NAME } from '@shared/app-info'
 import { AppError } from '@shared/errors'
 import { KURO_SOURCE, type CoverSize } from '@shared/ids'
-import type { ImageQuality } from '@shared/settings'
+import type { ImageQuality, Settings } from '@shared/settings'
 import type { Capability, DiscoverQuery, HiddenTitles, SourceChapter, SourceManga, Tag } from '@shared/types'
 import type { Health } from '../sources/health'
 import type { Hub } from '../sources/hub'
@@ -22,6 +22,15 @@ export interface SharedCatalogue {
   catalogue: Catalogue
   pages: Pages
 }
+
+/** What somebody wants to see, going by their settings. */
+export const readerOf = ({ general, sources }: Settings): Reader => ({
+  languages: general.preferredLanguages,
+  titles: general.titlePreference,
+  filter: sources.contentFilter,
+  hideGore: sources.hideGore,
+  blockedGroups: sources.blockedGroups.map((group) => group.trim().toLowerCase())
+})
 
 export class KuroSource implements SourceAdapter {
   readonly id = KURO_SOURCE
@@ -48,14 +57,7 @@ export class KuroSource implements SourceAdapter {
   }
 
   private reader(): Reader {
-    const { general, sources } = this.context.settings()
-    return {
-      languages: general.preferredLanguages,
-      titles: general.titlePreference,
-      filter: sources.contentFilter,
-      hideGore: sources.hideGore,
-      blockedGroups: sources.blockedGroups.map((group) => group.trim().toLowerCase())
-    }
+    return readerOf(this.context.settings())
   }
 
   async check(): Promise<void> {

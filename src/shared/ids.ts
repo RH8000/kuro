@@ -23,33 +23,41 @@ export const TRIAL_SOURCE = 'trial'
 
 export type CoverSize = 'small' | 'medium' | 'full'
 
+/** What the addresses of pictures begin with: a scheme of Kuro's own in the app, and a path on the website. */
+let pictures = `${IMAGE_SCHEME}://`
+
+/** Called once, before the first address is made. */
+export function setPictureBase(base: string): void {
+  pictures = base
+}
+
 /** Cover of a series Kuro has stored. The revision changes whenever the artwork does. */
 export function coverUrl(mangaId: string, revision: number): string {
-  return `${IMAGE_SCHEME}://cover/${encodeURIComponent(mangaId)}?v=${revision}`
+  return `${pictures}cover/${encodeURIComponent(mangaId)}?v=${revision}`
 }
 
 /** Artwork that belongs to a source but not to the library, such as a search result. */
 export function remoteImageUrl(sourceId: string, url: string): string {
-  return `${IMAGE_SCHEME}://remote/${encodeURIComponent(sourceId)}?u=${encodeURIComponent(url)}`
+  return `${pictures}remote/${encodeURIComponent(sourceId)}?u=${encodeURIComponent(url)}`
 }
 
 /** Wide artwork for the banner on Home. */
 export function bannerUrl(url: string): string {
-  return `${IMAGE_SCHEME}://banner/?u=${encodeURIComponent(url)}`
+  return `${pictures}banner/?u=${encodeURIComponent(url)}`
 }
 
 /** First page of a file that is about to be imported. */
 export function previewUrl(token: string): string {
-  return `${IMAGE_SCHEME}://preview/${encodeURIComponent(token)}?v=1`
+  return `${pictures}preview/${encodeURIComponent(token)}?v=1`
 }
 
 export function pageUrl(chapterId: string, index: number, revision: number | string = 0): string {
-  return `${IMAGE_SCHEME}://page/${encodeURIComponent(chapterId)}/${index}?r=${revision}`
+  return `${pictures}page/${encodeURIComponent(chapterId)}/${index}?r=${revision}`
 }
 
 /** Pictures the person picked themselves: profile images and background artwork. */
 export function assetUrl(name: string): string {
-  return `${IMAGE_SCHEME}://asset/${encodeURIComponent(name)}`
+  return `${pictures}asset/${encodeURIComponent(name)}`
 }
 
 export function sizedCover(url: string | null, size: CoverSize): string | undefined {

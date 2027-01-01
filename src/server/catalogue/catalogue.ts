@@ -8,10 +8,11 @@ import { Semaphore } from '@main/net/limiter'
 import type { MangaPage, ProviderShelf, UrlMatch } from '@main/sources/types'
 import { allowedRatings, checkTitle } from '@shared/content-filter'
 import { AppError, isAbort } from '@shared/errors'
-import { KURO_SOURCE } from '@shared/ids'
+import { KURO_SOURCE, makeId } from '@shared/ids'
 import type { ContentFilter, TitlePreference } from '@shared/settings'
 import { chooseTitle, isFamous, originalTitleOf, plainTitle, wholeTitle } from '@shared/titles'
 import type { ContentRating, Coverage, DiscoverQuery, HiddenTitles, SourceManga, Tag } from '@shared/types'
+import type { TitleOffers } from '@shared/web-api'
 import { log } from '@main/core/log'
 import type { Health } from '../sources/health'
 import type { Hub } from '../sources/hub'
@@ -448,6 +449,21 @@ export class Catalogue {
     const { store, hub } = this.options
     const edition = store.edition(id)
     return edition ? store.listingsOf(edition.id).map(({ sourceId, details }) => ({ id: sourceId, name: hub.name(sourceId), url: details.url })) : []
+  }
+
+  /** Who has a title, and who has which of its chapters. */
+  offers(id: string): TitleOffers {
+    const { store, hub, intake } = this.options
+    const edition = store.edition(id)
+    if (!edition) return { sources: [], chapters: {} }
+    const sources = this.sourcesOf(id).filter((source, index, all) => all.findIndex((other) => other.id === source.id) === index)
+    const places = new Map(sources.map((source, index) => [source.id, index]))
+    const listings = store.listingsOf(edition.id).filter((listing) => listing.chapterHash !== null)
+    const chapters = intake.merge(edition.id, listings, edition.details.volumeOrder).flatMap(({ key, offers }): [string, number[]][] => {
+      const own = offers.filter((offer) => !offer.gone).flatMap((offer) => places.get(offer.sourceId) ?? [])
+      return own.length ? [[makeId(KURO_SOURCE, id + key.slice(edition.id.length)), [...new Set(own)]]] : []
+    })
+    return { sources: sources.map((source) => ({ ...source, isOut: hub.isOut(source.id) })), chapters: Object.fromEntries(chapters) }
   }
 }
 

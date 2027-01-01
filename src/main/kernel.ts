@@ -18,6 +18,7 @@ import { MyAnimeListClient, type MyAnimeListOptions } from './integrations/myani
 import { TrackerSync } from './integrations/sync'
 import type { Media } from './media/client'
 import type { FetchLike } from './net/http'
+import { RecentAnswers } from './services/answers'
 import { BackupService } from './services/backups'
 import { CatalogueService } from './services/catalogue'
 import { CredentialStore, type Cipher } from './services/credentials'
@@ -99,7 +100,9 @@ export async function createKernel(options: KernelOptions) {
 
   const cache = shared?.cache ?? new DiskCache(paths.cache, () => settings.current.storage.cacheLimitMb * 1024 * 1024)
   const images = new ImageService(db, paths, cache, media, sources, !shared)
-  const catalogue = new CatalogueService(db, sources, settings, events)
+  // What everyone shares is quick to ask for again, and would only make each library larger.
+  const answers = shared ? new RecentAnswers() : db.system
+  const catalogue = new CatalogueService(db, sources, settings, events, answers)
   const notifications = new NotificationService(db, settings, events)
   const reader = new ReaderService(db, sources, settings, media, cache, events)
   const downloads = new DownloadManager(db, paths, sources, settings, notifications, events)
@@ -128,7 +131,7 @@ export async function createKernel(options: KernelOptions) {
   })
   const trackers = new TrackerSync([anilist, myanimelist], db, sources, catalogue, settings, events)
   const discord = new DiscordPresence(settings, events, endpoints.discordPipe)
-  const discovery = new DiscoveryService(db, sources, catalogue, settings, shared?.banners ?? anilist)
+  const discovery = new DiscoveryService(db, sources, catalogue, settings, shared?.banners ?? anilist, answers)
 
   updates.isOnline = options.isOnline
   trackers.isOnline = options.isOnline
@@ -198,7 +201,7 @@ export async function createKernel(options: KernelOptions) {
     /** Background work, started once the window is up so it doesn't slow the launch. */
     async start(): Promise<void> {
       if (!shared) await downloads.start()
-      updates.start()
+      updates.start(shared ? 4000 : undefined)
       if (!shared) {
         backups.start()
         await trackers.start()

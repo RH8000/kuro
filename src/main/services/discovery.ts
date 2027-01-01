@@ -12,6 +12,7 @@ import type { TasteInput } from '../db/repos/manga'
 import { MILLION_LANGUAGE } from '../sources/mangamillion'
 import type { SourceRegistry } from '../sources/registry'
 import type { ProviderShelf, SourceAdapter } from '../sources/types'
+import { lifeOf, type Answers } from './answers'
 import type { CatalogueService } from './catalogue'
 import type { SettingsService } from './settings'
 
@@ -127,7 +128,8 @@ export class DiscoveryService {
     private readonly sources: SourceRegistry,
     private readonly catalogue: CatalogueService,
     private readonly settings: SettingsService,
-    private readonly banners: BannerProvider
+    private readonly banners: BannerProvider,
+    private readonly answers: Answers = db.system
   ) {}
 
   async shelf(id: ShelfId, refresh: boolean): Promise<Shelf | null> {
@@ -163,13 +165,13 @@ export class DiscoveryService {
   /** What belongs on a shelf, stored for as long as it stays fresh. The banner draws from the same lists. */
   private async list(id: ShelfId, adapter: SourceAdapter, refresh: boolean): Promise<ShelfList | null> {
     const name = this.cacheName(id)
-    const stored = await this.db.system.cached(name)
+    const stored = await this.answers.cached(name)
     const body = stored?.body as StoredShelf | null | undefined
-    if (body && !refresh && Date.now() - stored!.fetchedAt < SHELVES[id].ttl) return { body, fetchedAt: stored!.fetchedAt, stale: false }
+    if (body && !refresh && Date.now() - stored!.fetchedAt < lifeOf(SHELVES[id].ttl, adapter)) return { body, fetchedAt: stored!.fetchedAt, stale: false }
     try {
       const fresh = await this.once(name, () => this.fetch(id, adapter))
       if (!fresh || fresh.items.length === 0) return null
-      await this.db.system.cache(name, fresh)
+      await this.answers.cache(name, fresh)
       return { body: fresh, fetchedAt: Date.now(), stale: false }
     } catch (error) {
       if (isAbort(error)) throw error
@@ -215,7 +217,8 @@ export class DiscoveryService {
       log.warn('discovery', 'could not count what the content filter hides', error)
       return null
     })
-    return { subtitle: 'Famous series their publisher gives chapters of away, read on its own website inside Kuro', sourceId: adapter.id, items, hidden }
+    const place = adapter.type === 'kuro' ? 'on its own website' : 'on its own website inside Kuro'
+    return { subtitle: `Famous series their publisher gives chapters of away, read ${place}`, sourceId: adapter.id, items, hidden }
   }
 
   // ─── Recommendations ──────────────────────────────────────────────────────
@@ -308,13 +311,13 @@ export class DiscoveryService {
     const adapter = this.sources.discovery()
     if (!adapter) return []
     const name = this.cacheName('featured')
-    const stored = await this.db.system.cached(name)
+    const stored = await this.answers.cached(name)
     type Body = { manga: SourceManga; banner: string | null }[]
     let body = stored?.body as Body | undefined
-    if (!body?.length || refresh || Date.now() - stored!.fetchedAt > 6 * HOUR) {
+    if (!body?.length || refresh || Date.now() - stored!.fetchedAt > lifeOf(6 * HOUR, adapter)) {
       try {
         body = await this.once(name, () => this.pickFeatured(adapter, refresh))
-        if (body.length) await this.db.system.cache(name, body)
+        if (body.length) await this.answers.cache(name, body)
       } catch (error) {
         if (!body?.length) throw toAppError(error)
         log.warn('discovery', 'showing the previous banner', error)

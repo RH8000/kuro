@@ -153,7 +153,10 @@ export class SettingsService {
   // ─── Whole-file export ────────────────────────────────────────────────────
 
   exportFile(): string {
-    return JSON.stringify({ kind: 'kuro-settings', version: 1, settings: this.settings, themes: this.customThemes }, null, 2)
+    const settings = structuredClone(this.settings) as unknown as Record<string, Record<string, unknown>>
+    // What nobody could decide here shouldn't be decided for wherever this goes either.
+    for (const [section, values] of Object.entries(this.fixed)) for (const name of Object.keys(values)) delete settings[section]![name]
+    return JSON.stringify({ kind: 'kuro-settings', version: 1, settings, themes: this.customThemes }, null, 2)
   }
 
   async importFile(text: string): Promise<void> {

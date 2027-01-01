@@ -36,6 +36,31 @@ export interface TestEngine extends Engine {
 
 type KernelGiven = NonNullable<Parameters<typeof startKernel>[1]>
 
+/** Waits until every title has been looked at and tried out. */
+export async function settle({ store, hub, registry }: Engine): Promise<void> {
+  const open = () => store.sql.all<Record<string, unknown>>('SELECT source_id, key, looked_at, proof, prove_at, failures, problem FROM listings WHERE looked_at IS NULL OR (prove_at IS NOT NULL AND proof IS NULL)')
+  const isDone = () => store.sources().every(({ state, crawl }) => state !== 'pending' && (state !== 'active' || crawl.doneAt !== null)) && hub.all().length > 0 && open().length === 0
+  await until(isDone, 'every title to be looked at', 15_000).catch((error: Error) => {
+    const sources = store.sources().map(({ id, state, reason, crawl }) => ({ id, state, reason, crawl, errors: store.errors(id, 5) }))
+    throw new Error(`${error.message}\n${JSON.stringify({ list: registry.status, sources, open: open().slice(0, 10) }, null, 2)}`)
+  })
+}
+
+/** Sends requests to the stand-ins instead of the internet. `github` is where one for GitHub runs. */
+export function fetchHere(mangadex: MangaDexMock | null, network: TestEngine['network'], github?: string): FetchLike {
+  return (url, init) => {
+    const direct = github ? url.replace('https://raw.githubusercontent.com', github) : url
+    const target = mangadex ? direct.replace('https://uploads.mangadex.org', mangadex.url) : direct
+    if (!network.online || [...network.down].some((start) => target.startsWith(start))) return Promise.reject(new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }))
+    if (!target.startsWith('http://127.0.0.1')) return Promise.reject(new Error(`A test tried to reach the internet: ${url}`))
+    return fetch(target, init)
+  }
+}
+
+export const standInsFor = (mangadex: MangaDexMock | null): EngineOptions['standIns'] => ({
+  mangadex: mangadex ? { api: mangadex.url, reportUrl: `${mangadex.url}/report`, requestsPerSecond: 500 } : { api: 'http://127.0.0.1:9' }
+})
+
 export const READER: Reader = { languages: ['en'], titles: 'english', filter: 'teen', hideGore: false, blockedGroups: [] }
 
 export async function startEngine(
@@ -52,23 +77,16 @@ export async function startEngine(
   const cache = new DiskCache(join(folder, 'cache'), () => 200 * 1024 * 1024)
   const network: TestEngine['network'] = { online: true, down: new Set() }
   let ahead = 0
-  const fetchHere: FetchLike = (url, init) => {
-    const direct = github ? url.replace('https://raw.githubusercontent.com', github) : url
-    const target = mangadex ? direct.replace('https://uploads.mangadex.org', mangadex.url) : direct
-    if (!network.online || [...network.down].some((start) => target.startsWith(start))) return Promise.reject(new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } }))
-    if (!target.startsWith('http://127.0.0.1')) return Promise.reject(new Error(`A test tried to reach the internet: ${url}`))
-    return fetch(target, init)
-  }
   const engine = createEngine({
     sql,
     cache,
     media: new MediaEngine(join(folder, 'scratch')),
     web: webHere(new WebEngine()),
-    fetch: fetchHere,
+    fetch: fetchHere(mangadex, network, github),
     languages: ['en'],
     indexSize: 500,
     registry: { url: github ? 'https://raw.githubusercontent.com/RH8000/kuro/main/sources.json' : list, minutes: 60, allowedHosts: ['127.0.0.1'] },
-    standIns: { mangadex: mangadex ? { api: mangadex.url, reportUrl: `${mangadex.url}/report`, requestsPerSecond: 500 } : { api: 'http://127.0.0.1:9' } },
+    standIns: standInsFor(mangadex),
     haste: 400,
     now: () => Date.now() + ahead,
     ...options
@@ -82,15 +100,7 @@ export async function startEngine(
     sql.db.close()
   }
   onCleanup(stop)
-  const settled = async () => {
-    const open = () => sql.all<Record<string, unknown>>('SELECT source_id, key, looked_at, proof, prove_at, failures, problem FROM listings WHERE looked_at IS NULL OR (prove_at IS NOT NULL AND proof IS NULL)')
-    const isDone = () =>
-      engine.store.sources().every(({ state, crawl }) => state !== 'pending' && (state !== 'active' || crawl.doneAt !== null)) && engine.hub.all().length > 0 && open().length === 0
-    await until(isDone, 'every title to be looked at', 15_000).catch((error: Error) => {
-      const sources = engine.store.sources().map(({ id, state, reason, crawl }) => ({ id, state, reason, crawl, errors: engine.store.errors(id, 5) }))
-      throw new Error(`${error.message}\n${JSON.stringify({ list: engine.registry.status, sources, open: open().slice(0, 10) }, null, 2)}`)
-    })
-  }
+  const settled = () => settle(engine)
   const test: TestEngine = Object.assign(engine, {
     folder,
     cache,

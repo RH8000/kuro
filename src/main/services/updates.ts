@@ -33,9 +33,9 @@ export class UpdateService {
   ) {}
 
   /** Checks shortly after launch if one is due, then looks at the clock every few minutes. */
-  start(): void {
+  start(delay = 20_000): void {
     this.timers = [
-      setTimeout(() => void this.checkIfDue(), 20_000),
+      setTimeout(() => void this.checkIfDue(), delay),
       setInterval(() => void this.checkIfDue(), 10 * 60_000)
     ]
   }

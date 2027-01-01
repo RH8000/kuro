@@ -7,22 +7,11 @@ import type { ErrorCode } from '@shared/ipc'
 import type { PublisherId } from '@shared/publishers'
 import { plainTitle } from '@shared/titles'
 import type { Availability, ContentRating, Demographic, MangaStatus, SourceChapter, SourceManga, Tag, TagGroup } from '@shared/types'
+import type { SourceProblem, SourceState } from '@shared/web-api'
 import type { SourceFile } from '@main/web/format'
 import type { RegistryEntry } from '../registry/format'
 import { namesOf, type EditionKind } from './match'
 import type { LanguageCoverage } from './merge'
-
-export type SourceState =
-  /** Waiting to be looked at for the first time. */
-  | 'pending'
-  | 'active'
-  /** It answers, but Kuro can't make sense of it any more. */
-  | 'failing'
-  /** Kuro can't find its way around by itself. */
-  | 'needs-adapter'
-  /** Kuro doesn't read from it, whatever it looks like. */
-  | 'rejected'
-  | 'disabled'
 
 /** How far Kuro has come with a source's own list of titles. */
 export interface Crawl {
@@ -59,14 +48,6 @@ export interface SourceRecord {
   failures: number
   outUntil: number | null
   crawl: Crawl
-}
-
-export interface SourceError {
-  code: ErrorCode
-  message: string
-  firstAt: number
-  lastAt: number
-  count: number
 }
 
 export interface Listing {
@@ -341,7 +322,7 @@ export class Store {
     )
   }
 
-  errors(sourceId: string, limit = MAX_ERRORS): SourceError[] {
+  errors(sourceId: string, limit = MAX_ERRORS): SourceProblem[] {
     return this.sql
       .all<{ code: ErrorCode; message: string; first_at: number; last_at: number; count: number }>('SELECT * FROM source_errors WHERE source_id = ? ORDER BY last_at DESC LIMIT ?', sourceId, limit)
       .map(({ code, message, first_at, last_at, count }) => ({ code, message, firstAt: first_at, lastAt: last_at, count }))

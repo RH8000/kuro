@@ -5,6 +5,7 @@
 
 import { z } from 'zod'
 import { tidyAddress } from '@main/web/address'
+import type { RegistryProblem } from '@shared/web-api'
 import { isInternal } from '../net'
 
 const MAX_LENGTH = 500_000
@@ -27,13 +28,6 @@ export interface RegistryEntry {
   requestsPerSecond?: number
   /** How many of its titles are kept ready. */
   maxTitles?: number
-}
-
-export interface RegistryProblem {
-  /** Which entry it is, counted from one. */
-  entry: number
-  url: string | null
-  message: string
 }
 
 export interface RegistryFile {

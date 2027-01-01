@@ -13,13 +13,14 @@ import { hostKey, isSameSite } from '@main/web/address'
 import { sourceIdFor } from '@main/web/format'
 import { HTTP_USER_AGENT } from '@shared/app-info'
 import { AppError, isAbort, toAppError } from '@shared/errors'
+import type { RegistryProblem, RegistryStatus } from '@shared/web-api'
 import type { Intake } from '../catalogue/intake'
 import type { Indexer } from '../catalogue/indexer'
 import { NO_CRAWL, type SourceRecord, type Store } from '../catalogue/store'
 import type { Health } from '../sources/health'
 import type { Hub } from '../sources/hub'
 import { outcomeOf, refusalFor, type Examiner } from './examiner'
-import { parseRegistry, RegistryError, type RegistryEntry, type RegistryProblem } from './format'
+import { parseRegistry, RegistryError, type RegistryEntry } from './format'
 
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
@@ -42,18 +43,10 @@ export interface RegistryOptions {
   /** The address of the list, or the path of a file while trying things out. */
   url: string
   minutes: number
+  /** GitHub sends a message about each change. */
+  hasWebhook?: boolean
   allowedHosts?: readonly string[]
   now?: () => number
-}
-
-/** What is known about the list itself. */
-export interface RegistryStatus {
-  url: string
-  /** When it was read for the last time, and when it was different from before. */
-  checkedAt: number | null
-  changedAt: number | null
-  error: string | null
-  problems: RegistryProblem[]
 }
 
 interface Remembered {
@@ -87,8 +80,9 @@ export class Registry {
   }
 
   get status(): RegistryStatus {
+    const { url, minutes, hasWebhook = false } = this.options
     const { changedAt, problems } = this.remembered()
-    return { url: this.options.url, checkedAt: this.checkedAt, changedAt, error: this.error, problems }
+    return { url, minutes, hasWebhook, checkedAt: this.checkedAt, changedAt, error: this.error, problems }
   }
 
   private remembered(): Remembered {

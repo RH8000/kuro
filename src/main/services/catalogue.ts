@@ -9,6 +9,7 @@ import { log } from '../core/log'
 import type { DbClient } from '../db/database'
 import type { ChapterNews } from '../db/repos/chapters'
 import type { SourceRegistry } from '../sources/registry'
+import { lifeOf, type Answers } from './answers'
 import type { SettingsService } from './settings'
 
 const HOUR = 3_600_000
@@ -24,7 +25,8 @@ export class CatalogueService {
     private readonly db: DbClient,
     private readonly sources: SourceRegistry,
     private readonly settings: SettingsService,
-    private readonly events: EventHub
+    private readonly events: EventHub,
+    private readonly answers: Answers = db.system
   ) {}
 
   // ─── Cards ────────────────────────────────────────────────────────────────
@@ -105,11 +107,11 @@ export class CatalogueService {
     const adapter = this.searchable(sourceId)
     if (!adapter.tags) return []
     const name = `tags/${adapter.id}`
-    const stored = await this.db.system.cached(name)
-    if (stored && Date.now() - stored.fetchedAt < 7 * 24 * HOUR) return stored.body as Tag[]
+    const stored = await this.answers.cached(name)
+    if (stored && Date.now() - stored.fetchedAt < lifeOf(7 * 24 * HOUR, adapter)) return stored.body as Tag[]
     try {
       const tags = await adapter.tags()
-      await this.db.system.cache(name, tags)
+      await this.answers.cache(name, tags)
       return tags
     } catch (error) {
       if (stored) return stored.body as Tag[]
@@ -269,11 +271,11 @@ export class CatalogueService {
     if (!adapter?.related) return []
     const { contentFilter, hideGore } = this.settings.current.sources
     const name = `related/${id}/${contentFilter}/${hideGore ? 'nogore' : 'all'}`
-    const stored = await this.db.system.cached(name)
-    if (stored && Date.now() - stored.fetchedAt < 24 * HOUR) return this.toCards(stored.body as SourceManga[])
+    const stored = await this.answers.cached(name)
+    if (stored && Date.now() - stored.fetchedAt < lifeOf(24 * HOUR, adapter)) return this.toCards(stored.body as SourceManga[])
     try {
       const items = (await this.sources.get(sourceId).related!(key, 18)).filter((item) => this.permitted(item))
-      await this.db.system.cache(name, items)
+      await this.answers.cache(name, items)
       return await this.toCards(items)
     } catch (error) {
       if (stored) return this.toCards(stored.body as SourceManga[])

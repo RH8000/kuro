@@ -206,7 +206,7 @@ export interface MangaCard {
   id: string
   sourceId: string
   title: string
-  /** `kuro-img:` address without a size, or null when there is no artwork. */
+  /** Address of the picture without a size, or null when there is no artwork. */
   cover: string | null
   description: string
   authors: string[]
