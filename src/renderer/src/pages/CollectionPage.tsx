@@ -5,6 +5,7 @@ import { Page } from '@/components/Page'
 import { call } from '@/lib/api'
 import { openDialog } from '@/lib/dialogs'
 import { navigation } from '@/lib/navigation'
+import { isTouch } from '@/lib/platform'
 import { useCollections, useLibrary } from '@/lib/query'
 import { attempt } from '@/lib/toast'
 import { Button, IconButton } from '@/ui/Button'
@@ -75,7 +76,7 @@ export default function CollectionPage({ id }: { id: number }) {
               </Button>
             }
           >
-            Right-click any cover and choose Collections, or select several in your library at once.
+            {isTouch() ? 'Press and hold' : 'Right-click'} any cover and choose Collections, or select several in your library at once.
           </EmptyState>
         }
       />

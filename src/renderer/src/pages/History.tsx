@@ -9,6 +9,7 @@ import { call } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { confirm } from '@/lib/dialogs'
 import { navigation, usePageState } from '@/lib/navigation'
+import { isTouch } from '@/lib/platform'
 import { useBookmarks, useMore } from '@/lib/query'
 import { updateSettings, useSection } from '@/lib/settings'
 import { attempt, report } from '@/lib/toast'
@@ -123,7 +124,7 @@ function Chapters() {
       )}
       {(days.length > 0 || applied !== '') && (
         <div className="mb-6 flex flex-wrap items-center gap-2">
-          <SearchInput value={text} onChange={setText} placeholder="Find a title or chapter" aria-label="Search history" className="mr-auto w-72" />
+          <SearchInput value={text} onChange={setText} placeholder="Find a title or chapter" aria-label="Search history" className="mr-auto w-72 max-sm:w-full" />
           <Button variant="ghost" icon={FileDown} onClick={() => void report(call('export.history'))}>
             Export
           </Button>
@@ -183,7 +184,7 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
           { label: 'Open series', icon: HistoryIcon, onSelect: () => navigation.openManga(entry.mangaId) },
           { type: 'separator' },
           { label: 'Remove from history', icon: Trash2, danger: true, onSelect: () => void attempt(call('history.remove', { chapterIds: [entry.chapterId] })) }
-        ])
+        ], entry.mangaTitle)
       }
       className="group relative flex items-center gap-4 rounded-xl px-3 py-2 transition-colors hover:bg-ink/5 @max-[38rem]/shell:gap-2"
     >
@@ -198,7 +199,7 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
           {[entry.chapterLabel, entry.chapterTitle !== entry.chapterLabel && entry.chapterTitle].filter(Boolean).join(' · ')}
         </p>
       </div>
-      <div className="pointer-events-none relative w-40 shrink-0 @max-[38rem]/shell:w-21">
+      <div className="pointer-events-none relative w-40 shrink-0 @max-[38rem]/shell:w-19">
         {finished ? (
           <span className="flex items-center justify-end gap-1.5 text-xs text-faint">
             <Check size={14} className="text-success" /> Finished
@@ -216,7 +217,7 @@ function HistoryRow({ entry }: { entry: HistoryEntry }) {
         label="Remove from history"
         size="sm"
         onClick={() => void attempt(call('history.remove', { chapterIds: [entry.chapterId] }))}
-        className="relative opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+        className="relative opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:hidden"
       />
     </li>
   )
@@ -235,7 +236,7 @@ function Bookmarks() {
   if (groups.length === 0) {
     return (
       <EmptyState icon={Bookmark} title="No bookmarked pages" ja="しおりはまだありません">
-        While reading, press B or the bookmark button to mark a page you want to find again.
+        While reading, {isTouch() ? 'use the bookmark button' : 'press B or the bookmark button'} to mark a page you want to find again.
       </EmptyState>
     )
   }
@@ -304,7 +305,7 @@ function BookmarkRow({ bookmark }: { bookmark: PageBookmark }) {
           {bookmark.note || formatRelative(bookmark.createdAt)}
         </span>
       )}
-      <span className="relative flex shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      <span className="relative flex shrink-0 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
         <IconButton icon={PencilLine} label="Write a note" size="sm" onClick={() => setEditing(true)} />
         <IconButton icon={Trash2} label="Remove bookmark" size="sm" onClick={() => void attempt(call('bookmarks.remove', { ids: [bookmark.id] }))} />
       </span>

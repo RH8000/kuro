@@ -16,6 +16,7 @@ import type {
   ShelfId,
   SourceInfo
 } from '@shared/types'
+import type { TitleOffers } from '@shared/web-api'
 import { call, listen } from './api'
 import { isWeb } from './platform'
 
@@ -40,7 +41,7 @@ export const queryClient = new QueryClient({
 const TOPICS: Record<DataTopic, { key: string; perManga?: boolean }[]> = {
   library: [{ key: 'library' }, { key: 'home' }, { key: 'stats' }],
   manga: [{ key: 'manga', perManga: true }, { key: 'home' }],
-  chapters: [{ key: 'chapters', perManga: true }, { key: 'home' }],
+  chapters: [{ key: 'chapters', perManga: true }, { key: 'offers', perManga: true }, { key: 'home' }],
   history: [{ key: 'history' }, { key: 'home' }, { key: 'stats' }],
   downloads: [{ key: 'downloads' }, { key: 'chapters', perManga: true }, { key: 'storage' }],
   collections: [{ key: 'collections' }],
@@ -126,6 +127,17 @@ export const useManga = (id: string) => useQuery({ queryKey: ['manga', id], quer
 
 export const useChapters = (id: string, enabled = true) =>
   useQuery({ queryKey: ['chapters', id], queryFn: () => call('manga.chapters', { id }), enabled })
+
+/**
+ * Which source has which chapter. That is only a question on the website, where a title can come from several.
+ * Its server has a look at the chapters first when somebody opens a title, so this has to wait for them.
+ */
+export const useOffers = (id: string, hasChapters: boolean) =>
+  useQuery<TitleOffers | null>({
+    queryKey: ['offers', id],
+    queryFn: async () => (__WEB__ ? (await import('@web/requests')).ask('catalogue.offers', { id }) : null),
+    enabled: __WEB__ && hasChapters
+  })
 
 export const useRelated = (id: string, enabled: boolean) =>
   useQuery({ queryKey: ['related', id], queryFn: () => call('manga.related', { id }), enabled, staleTime: 60 * MINUTE })
@@ -233,7 +245,7 @@ export const useIntegrations = () => useQuery({ queryKey: ['integrations'], quer
 
 export const useFolders = () => useQuery({ queryKey: ['folders'], queryFn: () => call('local.folders') })
 
-export const useWebmarks = () => useQuery({ queryKey: ['webmarks'], queryFn: () => call('webmarks.list') })
+export const useWebmarks = () => useQuery({ queryKey: ['webmarks'], queryFn: () => call('webmarks.list'), enabled: !isWeb })
 
 export const useBookmarks = (mangaId: string | null) =>
   useQuery({ queryKey: ['bookmarks', mangaId], queryFn: () => call('bookmarks.list', { mangaId }) })

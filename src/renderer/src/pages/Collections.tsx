@@ -8,6 +8,7 @@ import { call } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { confirm, openDialog } from '@/lib/dialogs'
 import { navigation } from '@/lib/navigation'
+import { isTouch } from '@/lib/platform'
 import { queryClient, useCollections } from '@/lib/query'
 import { attempt, report } from '@/lib/toast'
 import { Button } from '@/ui/Button'
@@ -69,11 +70,11 @@ export default function Collections() {
           Group series by mood, by who recommended them, or by what to read on a rainy Sunday.
         </EmptyState>
       ) : (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-5">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(17rem,100%),1fr))] gap-5 max-sm:gap-4">
           {collections.map((collection, index) => (
             <li
               key={collection.id}
-              draggable
+              draggable={!isTouch()}
               onDragStart={(event) => {
                 event.dataTransfer.effectAllowed = 'move'
                 setDragged(collection.id)
@@ -142,7 +143,7 @@ function CollectionCard({ collection, onMove }: { collection: Collection; onMove
     <button
       type="button"
       onClick={() => navigation.go({ page: 'collection', id: collection.id })}
-      onContextMenu={(event) => openMenu(event, () => collectionMenu(collection, onMove))}
+      onContextMenu={(event) => openMenu(event, () => collectionMenu(collection, onMove), name)}
       className="group flex w-full flex-col overflow-hidden rounded-card border border-line bg-surface text-left transition-colors hover:border-line-strong hover:bg-card"
     >
       {/* Books leaning on a shelf in the collection's colour. */}

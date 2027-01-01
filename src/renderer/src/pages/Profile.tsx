@@ -8,9 +8,11 @@ import { Cover } from '@/components/Cover'
 import { Logo } from '@/components/Logo'
 import { MangaCard } from '@/components/MangaCard'
 import { SectionTitle } from '@/components/Row'
+import { useOwnName } from '@/lib/account'
 import { call } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { navigation } from '@/lib/navigation'
+import { isWeb, useCompact } from '@/lib/platform'
 import { queryClient, useLibrary, useStats, useTags } from '@/lib/query'
 import { updateProfile, useProfile } from '@/lib/settings'
 import { attempt } from '@/lib/toast'
@@ -35,7 +37,7 @@ export default function Profile() {
   return (
     <div className="pb-16">
       <BannerArea fallback={shown[0]?.cover ?? null} />
-      <div className="relative mx-auto max-w-440 px-8">
+      <div className="relative mx-auto max-w-440 px-gutter">
         <Identity />
         <Figures />
         <div className="mt-10 grid items-start gap-x-10 gap-y-10 xl:grid-cols-[1fr_22rem]">
@@ -68,7 +70,7 @@ async function changePicture(event: MouseEvent, kind: 'avatar' | 'banner', curre
 function BannerArea({ fallback }: { fallback: string | null }) {
   const { banner } = useProfile()
   return (
-    <div className="group relative h-76">
+    <div className="group relative h-76 max-sm:h-60">
       <div aria-hidden className="absolute inset-0 overflow-hidden mask-[linear-gradient(to_bottom,black_40%,transparent),linear-gradient(to_left,transparent,black_10rem)] mask-intersect">
         {banner ? (
           <img src={banner} alt="" draggable={false} className="size-full object-cover" />
@@ -85,7 +87,7 @@ function BannerArea({ fallback }: { fallback: string | null }) {
         variant="glass"
         size="sm"
         icon={ImagePlus}
-        className="absolute right-8 bottom-24 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+        className="absolute right-gutter bottom-24 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 touch:opacity-100"
         onClick={(event) => void changePicture(event, 'banner', banner)}
       >
         {banner ? 'Change banner' : 'Add a banner'}
@@ -98,26 +100,28 @@ function BannerArea({ fallback }: { fallback: string | null }) {
 
 function Identity() {
   const profile = useProfile()
+  const name = useOwnName()
   const [editing, setEditing] = useState(false)
+  const compact = useCompact()
   return (
-    <header className="-mt-20 flex items-end gap-6">
+    <header className="-mt-20 flex items-end gap-6 max-sm:flex-wrap max-sm:gap-x-4 max-sm:gap-y-3">
       <button
         type="button"
         aria-label={profile.avatar ? 'Change your picture' : 'Add a picture of your own'}
         onClick={(event) => void changePicture(event, 'avatar', profile.avatar)}
         className="group relative shrink-0 rounded-full ring-6 ring-bg"
       >
-        <Avatar profile={profile} size={132} />
-        <span className="absolute inset-0 grid place-items-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+        <Avatar profile={{ ...profile, username: name }} size={compact ? 92 : 132} />
+        <span className="absolute inset-0 grid place-items-center rounded-full bg-black/60 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 touch:hidden">
           <Camera size={24} />
         </span>
       </button>
       <div className="min-w-0 flex-1 pb-1.5">
-        <h1 className="selectable truncate text-[2rem] leading-tight font-semibold tracking-tight">{profile.username}</h1>
+        <h1 className="selectable truncate text-[2rem] leading-tight font-semibold tracking-tight max-sm:text-2xl">{name}</h1>
         {profile.bio && <p className="selectable mt-1.5 max-w-2xl text-sm leading-relaxed whitespace-pre-line text-muted">{profile.bio}</p>}
-        <p className="mt-1.5 text-[0.8125rem] text-faint">Reading with Kuro since {longDate.format(profile.createdAt)}. This profile never leaves your computer.</p>
+        <p className="mt-1.5 text-[0.8125rem] text-faint">Reading with Kuro since {longDate.format(profile.createdAt)}. {isWeb ? 'Only you can see this profile.' : 'This profile never leaves your computer.'}</p>
       </div>
-      <Button icon={PencilLine} onClick={() => setEditing(true)} className="mb-2">
+      <Button icon={PencilLine} onClick={() => setEditing(true)} className="mb-2 max-sm:mb-0 max-sm:w-full">
         Edit profile
       </Button>
       {editing && <EditProfile onClose={() => setEditing(false)} />}
@@ -146,7 +150,7 @@ function EditProfile({ onClose }: { onClose: () => void }) {
         </>
       }
     >
-      <form onSubmit={maker.save} className="grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-x-10">
+      <form onSubmit={maker.save} className="grid items-start gap-x-10 gap-y-7 md:grid-cols-[minmax(0,1fr)_18rem]">
         <MakerFields maker={maker} bio />
         <ProfileCard maker={maker} className="shadow-none" />
         <button type="submit" hidden />
@@ -174,9 +178,9 @@ function Figures() {
       className="mt-8 grid w-full grid-cols-2 gap-px overflow-hidden rounded-card border border-line bg-line text-left lg:grid-cols-4"
     >
       {figures.map(({ label, value }) => (
-        <span key={label} className="bg-surface px-6 py-5">
+        <span key={label} className="bg-surface px-6 py-5 max-sm:px-4 max-sm:py-3.5">
           <span className="block text-[0.8125rem] text-muted">{label}</span>
-          <span className="mt-1 block h-9 text-[1.625rem] font-semibold tracking-tight tabular-nums">{value}</span>
+          <span className="mt-1 block h-9 text-[1.625rem] font-semibold tracking-tight tabular-nums max-sm:h-7 max-sm:text-xl">{value}</span>
         </span>
       ))}
     </button>
@@ -201,7 +205,7 @@ function Showcase({ items, library }: { items: LibraryItem[]; library: LibraryIt
         )}
       </SectionTitle>
       {shown.length > 0 ? (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--k-cover),1fr))] gap-x-4.5 gap-y-6">
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--k-shelf),1fr))] gap-x-4.5 gap-y-6 max-sm:gap-x-3">
           {shown.map((item) => (
             <MangaCard key={item.id} manga={item} note={item.authors[0] ?? ''} />
           ))}

@@ -301,6 +301,7 @@ function LanguagePicker({ source, onChange }: { source: SourceInfo; onChange: (l
   const sorted = availableLanguages.toSorted((a, b) => rank(a) - rank(b) || languageName(a).localeCompare(languageName(b)))
   return (
     <Popover
+      title="Languages"
       align="start"
       className="w-68 p-2"
       trigger={

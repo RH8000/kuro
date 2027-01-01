@@ -46,7 +46,7 @@ export class Admin {
     if (source.state !== 'active' && source.state !== 'failing' && source.state !== 'pending') return null
     const { hub, store } = this.options.engine
     const adapter = hub.get(source.id)?.adapter
-    const { titles, readable } = store.counts(source.id)
+    const { titles, open } = store.counts(source.id)
     return {
       id: source.id,
       name: source.name,
@@ -56,7 +56,7 @@ export class Admin {
       permission: source.entry.permission ?? null,
       state: source.state === 'pending' ? 'waiting' : hub.isOut(source.id) ? 'down' : 'ready',
       titles,
-      readable
+      readable: open
     }
   }
 

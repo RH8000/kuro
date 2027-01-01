@@ -11,7 +11,7 @@ const TONES: Record<Toast['kind'], string> = { info: 'text-accent-text', success
 export function Toasts() {
   const items = useToasts((state) => state.items)
   return createPortal(
-    <div data-toasts aria-live="polite" className="pointer-events-none fixed right-6 bottom-6 z-100 flex w-88 flex-col gap-2">
+    <div data-toasts aria-live="polite" className="pointer-events-none fixed right-6 bottom-6 z-100 flex w-88 flex-col gap-2 max-sm:inset-x-3 max-sm:bottom-[calc(var(--k-bottombar)+0.75rem)] max-sm:w-auto">
       <AnimatePresence initial={false}>
         {items.map((item) => {
           const Icon = ICONS[item.kind]

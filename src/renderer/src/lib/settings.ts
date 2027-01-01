@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS, mergeSettings, type FontChoice, type Settings, type S
 import { BUILT_IN_THEMES, resolveTheme, themeVariables, type Theme } from '@shared/themes'
 import type { Profile } from '@shared/types'
 import { call, listen } from './api'
+import { isWeb } from './platform'
 import { toast } from './toast'
 
 interface Preferences {
@@ -100,7 +101,7 @@ listen('settings:changed', (settings) => {
 const FONTS: Record<FontChoice, string> = {
   geist: "'Geist Variable'",
   inter: "'Inter Variable'",
-  system: "'Segoe UI Variable Text'"
+  system: isWeb ? 'system-ui' : "'Segoe UI Variable Text'"
 }
 
 const systemReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')

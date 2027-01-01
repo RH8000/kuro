@@ -12,6 +12,7 @@ import { call, messageOf } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { closeDialog, openDialog } from '@/lib/dialogs'
 import { navigation } from '@/lib/navigation'
+import { isTouch, isWeb } from '@/lib/platform'
 import { queryClient, useWebmarks } from '@/lib/query'
 import { currentSettings } from '@/lib/settings'
 import { attempt, toast } from '@/lib/toast'
@@ -91,11 +92,11 @@ export function UrlImport({ initialText, onBusy }: { initialText?: string; onBus
             void look(text)
           }}
         >
-          <Field label="Addresses" hint="One or many. Links to a series or to a single chapter both work, and you can drop links onto the window at any time." error={problem}>
+          <Field label="Addresses" hint={`One or many. Links to a series or to a single chapter both work${isWeb ? ', as long as they lead to one of Kuro’s sources.' : ', and you can drop links onto the window at any time.'}`} error={problem}>
             {(id) => (
               <TextArea
                 id={id}
-                autoFocus
+                autoFocus={!isTouch()}
                 rows={4}
                 value={text}
                 placeholder="https://mangadex.org/title/…"
@@ -110,7 +111,8 @@ export function UrlImport({ initialText, onBusy }: { initialText?: string; onBus
               />
             )}
           </Field>
-          {!text && (
+          {/* Browsers ask before a page may look at what was copied, so that only happens when somebody presses Paste. */}
+          {!text && !isWeb && (
             <CopiedLink
               onUse={(copied) => {
                 setText(copied)
@@ -265,8 +267,8 @@ function Preview({ candidate }: { candidate: ImportCandidate }) {
   const facts = [manga.authors.join(', '), manga.year, PUBLICATION_LABELS[manga.status], candidate.sourceName].filter(Boolean)
   return (
     <div>
-      <div className="flex gap-5">
-        <Cover src={manga.cover} title={manga.title} eager className="aspect-2/3 w-34 shrink-0 self-start rounded-card" />
+      <div className="flex gap-5 max-sm:gap-4">
+        <Cover src={manga.cover} title={manga.title} eager className="aspect-2/3 w-34 shrink-0 self-start rounded-card max-sm:w-24" />
         <div className="min-w-0 flex-1">
           <h3 className="text-xl leading-tight font-semibold tracking-tight">{manga.title}</h3>
           {manga.originalTitle && (
@@ -313,7 +315,7 @@ function Duplicates({ candidate }: { candidate: ImportCandidate }) {
 
 function CandidateRow({ candidate, onRemove }: { candidate: ImportCandidate; onRemove: () => void }) {
   const { manga, state, message, input } = candidate
-  const inside = publisherOf(input) !== null
+  const inside = !isWeb && publisherOf(input) !== null
   const { data: marks } = useWebmarks()
   const saved = marks?.find((mark) => mark.url === input)
   const [title, setTitle] = useState(() => bookmarkTitle(input))
@@ -350,7 +352,7 @@ function CandidateRow({ candidate, onRemove }: { candidate: ImportCandidate; onR
         ) : (
           <p className="mt-0.5 text-xs leading-relaxed text-muted">{message}</p>
         )}
-        {state === 'website' && !saved && (
+        {state === 'website' && !saved && !isWeb && (
           <div className="mt-2 grid gap-2 sm:grid-cols-2">
             <TextInput aria-label="Bookmark title" value={title} maxLength={300} onChange={(event) => setTitle(event.target.value)} />
             <TextInput aria-label="Reading note" placeholder="Chapter or note" value={note} maxLength={2000} onChange={(event) => setNote(event.target.value)} />
@@ -363,9 +365,11 @@ function CandidateRow({ candidate, onRemove }: { candidate: ImportCandidate; onR
                 Add as a source
               </Button>
             )}
-            <Button size="sm" icon={BookmarkPlus} disabled={!!saved || !marks} onClick={() => void saveBookmark()}>
-              {saved ? 'Saved in Sources' : 'Save as bookmark'}
-            </Button>
+            {!isWeb && (
+              <Button size="sm" icon={BookmarkPlus} disabled={!!saved || !marks} onClick={() => void saveBookmark()}>
+                {saved ? 'Saved in Sources' : 'Save as bookmark'}
+              </Button>
+            )}
             <Button
               size="sm"
               variant="ghost"

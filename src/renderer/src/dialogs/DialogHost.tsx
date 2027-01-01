@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType } from 'react'
 import { closeDialog, useDialog, type ConfirmOptions, type DialogState } from '@/lib/dialogs'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Controls'
@@ -8,9 +8,10 @@ const CollectionDialog = lazy(() => import('./CollectionDialog').then((m) => ({ 
 const CurrentChapterDialog = lazy(() => import('./CurrentChapterDialog').then((m) => ({ default: m.CurrentChapterDialog })))
 const EditDialog = lazy(() => import('./EditDialog').then((m) => ({ default: m.EditDialog })))
 const ImportDialog = lazy(() => import('./ImportDialog').then((m) => ({ default: m.ImportDialog })))
-const OpdsDialog = lazy(() => import('./OpdsDialog').then((m) => ({ default: m.OpdsDialog })))
-const SourceDialog = lazy(() => import('./SourceDialog').then((m) => ({ default: m.SourceDialog })))
 const TagsDialog = lazy(() => import('./TagsDialog').then((m) => ({ default: m.TagsDialog })))
+// Only the app has sources of somebody's own.
+const OpdsDialog: ComponentType<{ open: boolean; sourceId: string | null }> = __WEB__ ? () => null : lazy(() => import('./OpdsDialog').then((m) => ({ default: m.OpdsDialog })))
+const SourceDialog: ComponentType<{ open: boolean; text?: string; reviewId?: string }> = __WEB__ ? () => null : lazy(() => import('./SourceDialog').then((m) => ({ default: m.SourceDialog })))
 
 /** Shows whichever dialog was asked for, and keeps it mounted long enough to fade out. */
 export function DialogHost() {

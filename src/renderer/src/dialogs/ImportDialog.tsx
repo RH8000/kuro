@@ -20,7 +20,7 @@ export function ImportDialog({ open, tab: initial, text, paths }: ImportDialogPr
 
   return (
     <Dialog open={open} onClose={closeDialog} title="Import manga" ja="追加" sticky={busy} className="max-w-2xl">
-      {!busy && (
+      {!busy && !__WEB__ && (
         <Segmented
           label="Where from"
           value={tab}
@@ -32,12 +32,12 @@ export function ImportDialog({ open, tab: initial, text, paths }: ImportDialogPr
           ]}
         />
       )}
-      {tab === 'url' ? <UrlImport initialText={text} onBusy={setBusy} /> : <FileImport initialPaths={paths} onBusy={setBusy} />}
+      {__WEB__ || tab === 'url' ? <UrlImport initialText={text} onBusy={setBusy} /> : <FileImport initialPaths={paths} onBusy={setBusy} />}
     </Dialog>
   )
 }
 
 /** A bar of buttons that stays at the bottom of a dialog while its content scrolls. */
 export const DialogActions = ({ children }: { children: ReactNode }) => (
-  <div className="sticky -bottom-6 z-10 -mx-6 mt-6 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-6 py-4">{children}</div>
+  <div className="sticky -bottom-6 z-10 -mx-6 mt-6 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t border-line bg-surface px-6 py-4 max-sm:-mx-5 max-sm:px-5">{children}</div>
 )

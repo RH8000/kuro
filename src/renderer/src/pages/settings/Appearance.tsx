@@ -7,6 +7,7 @@ import { call } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { confirm } from '@/lib/dialogs'
 import { ACCENT_COLORS } from '@/lib/labels'
+import { isWeb, useCompact } from '@/lib/platform'
 import { adjustSettings, updateSettings, usePreferences, useSection, useTheme } from '@/lib/settings'
 import { attempt, report, toast } from '@/lib/toast'
 import { Button, IconButton } from '@/ui/Button'
@@ -24,6 +25,7 @@ export function Appearance() {
   const theme = useTheme()
   const { accent, background, artwork, animationSpeed } = useSection('appearance')
   const { showBanner, rotateBanner } = useSection('home')
+  const compact = useCompact()
 
   const pickArtwork = async () => {
     const asset = await attempt(call('app.pickImage', { purpose: 'artwork' }))
@@ -55,19 +57,20 @@ export function Appearance() {
           options={[
             { value: 'geist', label: 'Geist' },
             { value: 'inter', label: 'Inter' },
-            { value: 'system', label: 'Windows' }
+            { value: 'system', label: isWeb ? 'Your device’s' : 'Windows' }
           ]}
           keywords="typeface"
         />
         <SliderRow section="appearance" name="fontSize" label="Text size" min={12} max={18} step={0.5} format={(value) => `${value} pt`} keywords="font" />
-        <SliderRow section="appearance" name="uiScale" label="Interface scale" hint="Makes everything larger or smaller, window buttons included" min={0.75} max={1.5} step={0.05} format={(value) => percent(value * 100)} lazy keywords="zoom dpi" />
+        {/* Browsers can do that themselves. */}
+        {!isWeb && <SliderRow section="appearance" name="uiScale" label="Interface scale" hint="Makes everything larger or smaller, window buttons included" min={0.75} max={1.5} step={0.05} format={(value) => percent(value * 100)} lazy keywords="zoom dpi" />}
         <ToggleRow section="appearance" name="japaneseLabels" label="Japanese labels" hint="Small captions such as 本棚 beside headings" />
       </Group>
 
       <Group title="Layout">
         <SliderRow section="appearance" name="coverSize" label="Cover size" min={110} max={280} step={2} format={pixels} keywords="cards grid" />
         <SliderRow section="appearance" name="cardRadius" label="Rounded corners" min={0} max={28} format={pixels} keywords="card radius" />
-        <SliderRow section="appearance" name="sidebarWidth" label="Sidebar width" min={200} max={320} step={2} format={pixels} />
+        {!compact && <SliderRow section="appearance" name="sidebarWidth" label="Sidebar width" min={200} max={320} step={2} format={pixels} />}
       </Group>
 
       <Group title="Motion">
@@ -75,7 +78,7 @@ export function Appearance() {
           section="appearance"
           name="reducedMotion"
           label="Reduce motion"
-          hint="Automatic follows the animation setting in Windows"
+          hint={`Automatic follows the animation setting ${isWeb ? 'of your device' : 'in Windows'}`}
           options={[
             { value: 'system', label: 'Automatic' },
             { value: 'on', label: 'On' },

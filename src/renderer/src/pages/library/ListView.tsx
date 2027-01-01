@@ -10,6 +10,7 @@ import { mangaMenu } from '@/components/mangaMenu'
 import { startReading } from '@/lib/actions'
 import { cn } from '@/lib/cn'
 import { navigation } from '@/lib/navigation'
+import { isWeb } from '@/lib/platform'
 import { useSourceNames } from '@/lib/query'
 import { useSection } from '@/lib/settings'
 import { useListBox, useScroller } from '@/shell/scroller'
@@ -21,7 +22,7 @@ import { openMenu } from '@/ui/Menu'
 const ROW = 82
 /** Columns give way one by one as the window gets narrower. */
 const COLUMNS =
-  'grid items-center gap-x-5 grid-cols-[minmax(0,1fr)_9rem_5rem] @3xl:grid-cols-[minmax(0,1fr)_7rem_11rem_5rem] @5xl:grid-cols-[minmax(0,1fr)_7.5rem_12rem_4.5rem_7.5rem_5rem]'
+  'grid items-center gap-x-5 max-sm:gap-x-3 grid-cols-[minmax(0,1fr)_2.25rem] @md:grid-cols-[minmax(0,1fr)_9rem_5rem] @3xl:grid-cols-[minmax(0,1fr)_7rem_11rem_5rem] @5xl:grid-cols-[minmax(0,1fr)_7.5rem_12rem_4.5rem_7.5rem_5rem]'
 
 interface ListViewProps {
   items: LibraryItem[]
@@ -33,7 +34,7 @@ export function ListView({ items, selection, onStartSelection }: ListViewProps) 
   const scroller = useScroller()
   const list = useRef<HTMLDivElement>(null)
   const { margin } = useListBox(list)
-  const { showSource } = useSection('library')
+  const showSource = useSection('library').showSource && !isWeb
   const nameOf = useSourceNames()
   const virtual = useVirtualizer({
     count: items.length,
@@ -49,7 +50,7 @@ export function ListView({ items, selection, onStartSelection }: ListViewProps) 
       <div className={cn(COLUMNS, 'border-b border-line px-3 pb-2 text-xs font-medium text-faint')}>
         <span>Title</span>
         <span className="hidden @3xl:block">Category</span>
-        <span>Progress</span>
+        <span className="hidden @md:block">Progress</span>
         <span className="hidden @5xl:block">Rating</span>
         <span className="hidden @5xl:block">Last read</span>
       </div>
@@ -91,7 +92,7 @@ function Entry({ manga, source, selected, onToggle, onStartSelection }: EntryPro
   return (
     <div
       data-manga={manga.id}
-      onContextMenu={(event) => openMenu(event, () => mangaMenu(manga, { onStartSelection }))}
+      onContextMenu={(event) => openMenu(event, () => mangaMenu(manga, { onStartSelection }), manga.title)}
       className={cn('group relative h-full rounded-xl px-3 transition-colors hover:bg-ink/5', COLUMNS, selected && 'bg-accent/12 hover:bg-accent/16')}
     >
       <button type="button" aria-label={manga.title} onClick={open} className="absolute inset-0 rounded-xl -outline-offset-2" />
@@ -106,12 +107,16 @@ function Entry({ manga, source, selected, onToggle, onStartSelection }: EntryPro
           <p className="mt-0.5 truncate text-xs text-faint">
             {[manga.authors[0], manga.status !== 'unknown' && PUBLICATION_LABELS[manga.status], source, manga.downloadedCount > 0 && `${manga.downloadedCount} saved`].filter(Boolean).join(' · ')}
           </p>
+          <p className="mt-0.5 truncate text-xs text-muted tabular-nums @md:hidden">
+            {manga.readCount} of {manga.totalCount} read
+            {manga.unreadCount > 0 && <span className="font-medium text-accent-text"> · {manga.unreadCount} unread</span>}
+          </p>
         </div>
       </div>
       <span className="pointer-events-none relative hidden truncate text-[0.8125rem] text-muted @3xl:block">
         {manga.libraryStatus ? STATUS_LABELS[manga.libraryStatus] : 'None'}
       </span>
-      <div className="pointer-events-none relative">
+      <div className="pointer-events-none relative hidden @md:block">
         <p className="mb-1.5 flex justify-between text-xs text-muted tabular-nums">
           <span>
             {manga.readCount} of {manga.totalCount}
@@ -132,11 +137,11 @@ function Entry({ manga, source, selected, onToggle, onStartSelection }: EntryPro
         )}
       </span>
       <span className="pointer-events-none relative hidden truncate text-[0.8125rem] text-faint @5xl:block">{manga.lastReadAt ? formatRelative(manga.lastReadAt) : 'Not yet'}</span>
-      <div className="relative flex justify-end gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
+      <div className="relative flex justify-end gap-0.5 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100 touch:opacity-100">
         {!selecting && (
           <>
-            <IconButton icon={Play} label={manga.continueLabel ? `Read ${manga.continueLabel}` : 'Read'} size="sm" iconClassName="fill-current" onClick={() => void startReading(manga)} />
-            <IconButton icon={Ellipsis} label="More options" size="sm" onClick={(event) => openMenu(event, () => mangaMenu(manga, { onStartSelection }))} />
+            <IconButton icon={Play} label={manga.continueLabel ? `Read ${manga.continueLabel}` : 'Read'} size="sm" iconClassName="fill-current" className="@max-md:hidden" onClick={() => void startReading(manga)} />
+            <IconButton icon={Ellipsis} label="More options" size="sm" onClick={(event) => openMenu(event, () => mangaMenu(manga, { onStartSelection }), manga.title)} />
           </>
         )}
       </div>

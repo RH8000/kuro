@@ -36,6 +36,7 @@ import { call } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { openDialog } from '@/lib/dialogs'
 import { usePageState } from '@/lib/navigation'
+import { isTouch, isWeb } from '@/lib/platform'
 import { useSourceNames } from '@/lib/query'
 import { updateSettings, useSection } from '@/lib/settings'
 import { attempt } from '@/lib/toast'
@@ -109,7 +110,7 @@ export function LibraryView({ items, tabs, initialTag, empty, selectionActions, 
           onChange={(text) => setFilters({ ...filters, text })}
           placeholder="Title, author or tag"
           aria-label="Search your library"
-          className="mr-auto w-72"
+          className="mr-auto w-72 max-sm:w-full"
         />
         <FilterButton items={items ?? []} filters={filters} onChange={setFilters} showCollections={!hideCollections} />
         <Select
@@ -151,7 +152,7 @@ export function LibraryView({ items, tabs, initialTag, empty, selectionActions, 
       ) : shown.length === 0 ? (
         <NothingFound filters={filters} onClear={() => setFilters({ ...clearFilters(filters), text: '' })} />
       ) : view === 'grid' ? (
-        <MangaGrid items={shown} selection={selection} onStartSelection={start} note={showSource ? (manga) => nameOf(manga.sourceId) : undefined} />
+        <MangaGrid items={shown} selection={selection} onStartSelection={start} note={showSource && !isWeb ? (manga) => nameOf(manga.sourceId) : undefined} />
       ) : (
         <ListView items={shown} selection={selection} onStartSelection={start} />
       )}
@@ -172,7 +173,7 @@ export function LibraryView({ items, tabs, initialTag, empty, selectionActions, 
 function Tabs({ items, value, onChange }: { items: LibraryItem[]; value: LibraryCategory; onChange: (category: LibraryCategory) => void }) {
   const counts = useMemo(() => new Map(CATEGORIES.map(({ id }) => [id, items.filter((item) => inCategory(item, id)).length])), [items])
   return (
-    <div role="tablist" aria-label="Categories" className="-mx-3 mb-6 flex gap-0.5 overflow-x-auto border-b border-line no-scrollbar">
+    <div role="tablist" aria-label="Categories" className="-mx-3 mb-6 max-sm:mb-4 flex gap-0.5 overflow-x-auto border-b border-line no-scrollbar">
       {CATEGORIES.map(({ id, label }) => {
         const count = counts.get(id) ?? 0
         const active = value === id
@@ -206,10 +207,11 @@ function DisplayOptions() {
   const options = [
     { label: 'Unread count', value: showUnread, set: (next: boolean) => updateSettings({ library: { showUnread: next } }) },
     { label: 'Progress line', value: showProgress, set: (next: boolean) => updateSettings({ library: { showProgress: next } }) },
-    { label: 'Source', value: showSource, set: (next: boolean) => updateSettings({ library: { showSource: next } }) }
+    // All of them come from the one catalogue there is on the website.
+    ...(isWeb ? [] : [{ label: 'Source', value: showSource, set: (next: boolean) => updateSettings({ library: { showSource: next } }) }])
   ]
   return (
-    <Popover className="w-72 p-4" trigger={<button type="button" aria-label="Display options" title="Display options" className="grid size-9 place-items-center rounded-[10px] text-muted transition-colors hover:bg-ink/6 hover:text-ink"><SlidersHorizontal size={18} /></button>}>
+    <Popover title="Display options" className="w-72 p-4 max-sm:px-5 max-sm:pt-2 max-sm:pb-6" trigger={<button type="button" aria-label="Display options" title="Display options" className="grid size-9 place-items-center rounded-[10px] text-muted transition-colors hover:bg-ink/6 hover:text-ink"><SlidersHorizontal size={18} /></button>}>
       <div className="flex flex-col gap-4">
         {view === 'grid' && (
           <div>
@@ -234,7 +236,7 @@ function NothingFound({ filters, onClear }: { filters: LibraryFilters; onClear: 
   if (!filtered) {
     return (
       <EmptyState icon={LibraryBig} title={`Nothing in ${category?.label ?? 'this list'}`} ja="まだ何もありません">
-        Right-click a cover anywhere in Kuro and choose Category to sort it in here.
+        {isTouch() ? 'Press and hold' : 'Right-click'} a cover anywhere in Kuro and choose Category to sort it in here.
       </EmptyState>
     )
   }

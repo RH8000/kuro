@@ -11,6 +11,7 @@ import { SourceResults } from '@/components/SourceResults'
 import { WebsiteLinks } from '@/components/WebsiteLinks'
 import { openDialog } from '@/lib/dialogs'
 import { navigation, usePageState, useRouteText } from '@/lib/navigation'
+import { isTouch, isWeb } from '@/lib/platform'
 import { useLibrary, useSources, useTags } from '@/lib/query'
 import { Button } from '@/ui/Button'
 import { Chip, Select } from '@/ui/Controls'
@@ -44,7 +45,8 @@ export default function Search({ text }: { text: string }) {
     <Page title="Search" ja="検索">
       <div className="mb-4 flex flex-wrap items-center gap-2">
         <SearchInput
-          autoFocus={!text}
+          // On phones, a keyboard would cover what there is to choose from.
+          autoFocus={!text && !isTouch()}
           value={draft}
           onChange={setDraft}
           placeholder="Titles in any language, or a link"
@@ -58,7 +60,7 @@ export default function Search({ text }: { text: string }) {
         )}
       </div>
 
-      <div className="mb-8">{!isAddress && <WebsiteLinks text={draft} />}</div>
+      <div className={isWeb ? 'mb-4' : 'mb-8'}>{!__WEB__ && !isAddress && <WebsiteLinks text={draft} />}</div>
       {!text ? (
         <Suggestions />
       ) : (
@@ -70,11 +72,12 @@ export default function Search({ text }: { text: string }) {
               ))}
             </Row>
           )}
-          {!isAddress && !/^https?:\/\//i.test(text) && <OwnResults text={text} />}
-          {!isAddress && <FreeComics text={text} />}
+          {/* The website has all of its sources in one list. */}
+          {!__WEB__ && !isAddress && !/^https?:\/\//i.test(text) && <OwnResults text={text} />}
+          {!__WEB__ && !isAddress && <FreeComics text={text} />}
           {source && !isAddress && !/^https?:\/\//i.test(text) && (
             <section>
-              <SectionTitle title={`On ${source.name}`} subtitle={source.attribution}>
+              <SectionTitle title={isWeb ? 'Everywhere' : `On ${source.name}`} ja={isWeb ? 'すべて' : undefined} subtitle={isWeb ? undefined : source.attribution}>
                 {source.capabilities.includes('popular') && <Select label="Sort by" value={sort} options={SORT_OPTIONS} onChange={setSort} className="w-44" />}
               </SectionTitle>
               <SourceResults key={source.id} sourceId={source.id} text={text} sort={sort} empty="Check the spelling, or try the Japanese or romanised title." />

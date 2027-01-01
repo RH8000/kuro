@@ -65,6 +65,7 @@ export function TopBar({ payload, visible, onHover, mode, onMode, bookmarked, on
         <Popover
           open={panel === 'chapters'}
           onOpenChange={(open) => onPanel(open ? 'chapters' : null)}
+          title="Chapters"
           align="start"
           gap={18}
           forgetFocus
@@ -113,6 +114,7 @@ export function TopBar({ payload, visible, onHover, mode, onMode, bookmarked, on
       <Popover
         open={panel === 'settings'}
         onOpenChange={(open) => onPanel(open ? 'settings' : null)}
+        title="Reader settings"
         gap={18}
         forgetFocus
         className="w-96"

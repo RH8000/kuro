@@ -35,6 +35,7 @@ import { cn } from '@/lib/cn'
 import { confirm, openDialog } from '@/lib/dialogs'
 import { DEMOGRAPHIC_LABELS } from '@/lib/labels'
 import { navigation } from '@/lib/navigation'
+import { isTouch, isWeb } from '@/lib/platform'
 import { queryClient, useSourceNames } from '@/lib/query'
 import { attempt, toast } from '@/lib/toast'
 import { Button, IconButton } from '@/ui/Button'
@@ -54,8 +55,8 @@ export function Header({ manga, chapters }: { manga: MangaDetails; chapters: Cha
     manga.year,
     manga.demographic && DEMOGRAPHIC_LABELS[manga.demographic],
     // A website that is one single comic goes by its name.
-    nameOf(manga.sourceId)
-  ].filter((fact) => fact && fact !== manga.title)
+    !isWeb && nameOf(manga.sourceId)
+  ].filter((fact): fact is string | number => !!fact && fact !== manga.title)
   const credits = creditLines(manga)
 
   const refresh = async () => {
@@ -80,103 +81,111 @@ export function Header({ manga, chapters }: { manga: MangaDetails; chapters: Cha
         <div className="absolute inset-0 bg-linear-to-r from-bg/40 to-transparent" />
       </div>
 
-      <div className="relative mx-auto flex max-w-440 items-end gap-9 px-8 pt-[calc(var(--k-topbar)+2.5rem)] @max-[40rem]/shell:flex-col @max-[40rem]/shell:items-start @max-[40rem]/shell:gap-5">
+      {/* On phones, only the title stands next to the cover, and everything below gets the whole width. */}
+      <div className="relative mx-auto flex max-w-440 items-end gap-9 px-gutter pt-[calc(var(--k-topbar)+2.5rem)] max-sm:grid max-sm:grid-cols-[7.5rem_minmax(0,1fr)] max-sm:gap-x-4 max-sm:gap-y-0 max-sm:pt-[calc(var(--k-topbar)+0.75rem)]">
         <button
           type="button"
           aria-label="Choose a different cover"
-          title="Right-click for cover options"
+          title={isTouch() ? undefined : 'Right-click for cover options'}
           onClick={() => void pickCover(manga)}
           onContextMenu={(event) => openMenu(event, () => coverItems(manga))}
-          className="group relative w-[clamp(9rem,26cqi,14.5rem)] shrink-0 overflow-hidden rounded-card shadow-cover ring-1 ring-ink/10"
+          className="group relative w-[clamp(9rem,26cqi,14.5rem)] shrink-0 overflow-hidden rounded-card shadow-cover ring-1 ring-ink/10 max-sm:w-full"
         >
           <Cover src={manga.cover} title={manga.title} size="full" eager className="aspect-2/3" />
-          <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/70 py-2 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+          <span className="absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5 bg-black/70 py-2 text-xs text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 touch:hidden">
             <ImageUp size={14} /> Change cover
           </span>
         </button>
 
-        <div className="min-w-0 max-w-full flex-1 pb-1 wrap-anywhere">
-          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
-            {facts.map((fact) => (
-              <span key={fact}>{fact}</span>
-            ))}
-          </p>
-          <h1 className="selectable mt-2 text-[clamp(1.75rem,4.5cqi,2.375rem)] leading-[1.1] font-semibold tracking-[-0.022em] text-balance">{manga.title}</h1>
-          {romanised && romanised !== manga.title && <p className="selectable mt-2 text-[0.9375rem] text-muted">{romanised}</p>}
-          {credits.map((line) => (
-            <p key={line.role} className="mt-2 text-sm text-muted">
-              {line.role} <span className="selectable font-medium text-ink">{line.names}</span>
+        <div className="min-w-0 max-w-full flex-1 pb-1 wrap-anywhere max-sm:contents">
+          <div className="min-w-0">
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted max-sm:text-xs">
+              {facts.map((fact) => (
+                <span key={fact}>{fact}</span>
+              ))}
             </p>
-          ))}
-
-          <div className="mt-4 flex flex-wrap items-center gap-x-7 gap-y-3">
-            {manga.rating !== null && (
-              <span className="flex items-center gap-1.5 text-sm tabular-nums" title={`Average rating on ${nameOf(manga.sourceId)}`}>
-                <Star size={17} className="fill-accent-soft text-accent-soft" />
-                <span className="font-semibold">{manga.rating.toFixed(2)}</span>
-                <span className="text-muted">on {nameOf(manga.sourceId)}</span>
-              </span>
-            )}
-            <Rating value={manga.personalRating} onChange={(rating) => void rateManga(manga, rating)} size={18} />
+            <h1 className={cn('selectable mt-2 text-[clamp(1.75rem,4.5cqi,2.375rem)] leading-[1.1] font-semibold tracking-[-0.022em] text-balance max-sm:mt-1.5', manga.title.length > 48 ? 'max-sm:text-lg max-sm:leading-tight' : 'max-sm:text-[1.375rem]')}>{manga.title}</h1>
+            {romanised && romanised !== manga.title && <p className="selectable mt-2 text-[0.9375rem] text-muted max-sm:mt-1.5 max-sm:line-clamp-2 max-sm:text-[0.8125rem]">{romanised}</p>}
+            {credits.map((line) => (
+              <p key={line.role} className="mt-2 text-sm text-muted max-sm:mt-1.5 max-sm:text-[0.8125rem]">
+                {line.role} <span className="selectable font-medium text-ink">{line.names}</span>
+              </p>
+            ))}
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-2">
-            <Button variant="primary" size="lg" icon={nothingToRead ? CircleSlash : Play} disabled={nothingToRead} className="max-w-full" onClick={() => void startReading(manga)}>
-              <span className="truncate">{nothingToRead ? 'Not readable' : finished ? 'Read again' : started ? `Continue ${manga.continueLabel ?? ''}` : 'Start reading'}</span>
-            </Button>
-            {manga.inLibrary ? (
-              <Button
-                variant="glass"
-                size="lg"
-                icon={Check}
-                onClick={(event) => openMenu(event, () => statusItems(manga.libraryStatus, (status) => void setStatus([manga.id], status)))}
-              >
-                {manga.libraryStatus ? STATUS_LABELS[manga.libraryStatus] : 'In library'}
+          <div className="max-sm:col-span-2">
+            <div className="mt-4 flex flex-wrap items-center gap-x-7 gap-y-3">
+              {manga.rating !== null && (
+                <span className="flex items-center gap-1.5 text-sm tabular-nums" title={isWeb ? 'What readers give it on average' : `Average rating on ${nameOf(manga.sourceId)}`}>
+                  <Star size={17} className="fill-accent-soft text-accent-soft" />
+                  <span className="font-semibold">{manga.rating.toFixed(2)}</span>
+                  {!isWeb && <span className="text-muted">on {nameOf(manga.sourceId)}</span>}
+                </span>
+              )}
+              <Rating value={manga.personalRating} onChange={(rating) => void rateManga(manga, rating)} size={18} />
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center gap-2 max-sm:mt-5">
+              <Button variant="primary" size="lg" icon={nothingToRead ? CircleSlash : Play} disabled={nothingToRead} className="max-w-full max-sm:flex-1" onClick={() => void startReading(manga)}>
+                <span className="truncate">{nothingToRead ? 'Not readable' : finished ? 'Read again' : started ? `Continue ${manga.continueLabel ?? ''}` : 'Start reading'}</span>
               </Button>
-            ) : (
-              <Button variant="glass" size="lg" icon={Plus} onClick={() => void addToLibrary(manga)}>
-                Add to library
-              </Button>
-            )}
-            <IconButton
-              variant="glass"
-              size="lg"
-              icon={Heart}
-              label={manga.favourite ? 'Remove favourite' : 'Add to favourites'}
-              active={manga.favourite}
-              iconClassName={manga.favourite ? 'fill-current' : undefined}
-              onClick={() => {
-                queryClient.setQueryData<MangaDetails>(['manga', manga.id], { ...manga, favourite: !manga.favourite })
-                void toggleFavourite(manga)
-              }}
-            />
-            {manga.canDownload && (
-              <IconButton variant="glass" size="lg" icon={Download} label="Download" onClick={(event) => openMenu(event, () => downloadItems(manga, chapters ?? []))} />
-            )}
-            {!manga.isLocal && (
+              {manga.inLibrary ? (
+                <Button
+                  variant="glass"
+                  size="lg"
+                  icon={Check}
+                  className="max-sm:flex-1"
+                  onClick={(event) => openMenu(event, () => statusItems(manga.libraryStatus, (status) => void setStatus([manga.id], status)), manga.title)}
+                >
+                  {manga.libraryStatus ? STATUS_LABELS[manga.libraryStatus] : 'In library'}
+                </Button>
+              ) : (
+                <Button variant="glass" size="lg" icon={Plus} className="max-sm:flex-1" onClick={() => void addToLibrary(manga)}>
+                  Add to library
+                </Button>
+              )}
+              {/* The rest gets a line of its own on phones. */}
+              <span aria-hidden className="hidden basis-full max-sm:block" />
               <IconButton
                 variant="glass"
                 size="lg"
-                icon={RefreshCw}
-                label="Update chapters"
-                disabled={refreshing}
-                iconClassName={cn(refreshing && 'animate-spin')}
-                onClick={() => void refresh()}
+                icon={Heart}
+                label={manga.favourite ? 'Remove favourite' : 'Add to favourites'}
+                active={manga.favourite}
+                iconClassName={manga.favourite ? 'fill-current' : undefined}
+                onClick={() => {
+                  queryClient.setQueryData<MangaDetails>(['manga', manga.id], { ...manga, favourite: !manga.favourite })
+                  void toggleFavourite(manga)
+                }}
               />
-            )}
-            {manga.url && <IconButton variant="glass" size="lg" icon={ExternalLink} label="Open original source" onClick={() => void openWebsite(manga.url)} />}
-            <IconButton variant="glass" size="lg" icon={PencilLine} label="Edit metadata" onClick={() => openDialog({ kind: 'edit', mangaId: manga.id })} />
-            <IconButton variant="glass" size="lg" icon={Ellipsis} label="More options" onClick={(event) => openMenu(event, () => moreItems(manga))} />
-          </div>
-
-          <AvailabilityNote manga={manga} source={nameOf(manga.sourceId)} />
-
-          {started && manga.totalCount > 0 && (
-            <div className="mt-5 flex max-w-md items-center gap-3 text-[0.8125rem] text-muted tabular-nums">
-              <ProgressBar value={manga.readCount / manga.totalCount} label="Chapters read" className="flex-1" tone={finished ? 'success' : 'accent'} />
-              {manga.readCount} of {plural(manga.totalCount, 'chapter')} read
+              {manga.canDownload && (
+                <IconButton variant="glass" size="lg" icon={Download} label="Download" onClick={(event) => openMenu(event, () => downloadItems(manga, chapters ?? []))} />
+              )}
+              {!manga.isLocal && (
+                <IconButton
+                  variant="glass"
+                  size="lg"
+                  icon={RefreshCw}
+                  label="Update chapters"
+                  disabled={refreshing}
+                  iconClassName={cn(refreshing && 'animate-spin')}
+                  onClick={() => void refresh()}
+                />
+              )}
+              {manga.url && <IconButton variant="glass" size="lg" icon={ExternalLink} label="Open original source" onClick={() => void openWebsite(manga.url)} />}
+              <IconButton variant="glass" size="lg" icon={PencilLine} label="Edit metadata" onClick={() => openDialog({ kind: 'edit', mangaId: manga.id })} />
+              <IconButton variant="glass" size="lg" icon={Ellipsis} label="More options" onClick={(event) => openMenu(event, () => moreItems(manga))} />
             </div>
-          )}
+
+            <AvailabilityNote manga={manga} source={isWeb ? null : nameOf(manga.sourceId)} />
+
+            {started && manga.totalCount > 0 && (
+              <div className="mt-5 flex max-w-md items-center gap-3 text-[0.8125rem] text-muted tabular-nums">
+                <ProgressBar value={manga.readCount / manga.totalCount} label="Chapters read" className="flex-1" tone={finished ? 'success' : 'accent'} />
+                {manga.readCount} of {plural(manga.totalCount, 'chapter')} read
+              </div>
+            )}
+          </div>
         </div>
 
         {/* The title as it would stand on the spine of the book. */}
@@ -194,7 +203,7 @@ export function Header({ manga, chapters }: { manga: MangaDetails; chapters: Cha
 }
 
 /** Says how much of a series can be read, unless that is all of it. */
-function AvailabilityNote({ manga, source }: { manga: MangaDetails; source: string }) {
+function AvailabilityNote({ manga, source }: { manga: MangaDetails; /** Null where several are put together. */ source: string | null }) {
   const { availability, totalCount, missingCount, selectedLanguages } = manga
   if (availability === null || availability === 'available') return null
   const languages = selectedLanguages.map(languageName).join(' or ')
@@ -203,10 +212,10 @@ function AvailabilityNote({ manga, source }: { manga: MangaDetails; source: stri
       CircleSlash,
       'No chapter can be read at the moment',
       missingCount > 0
-        ? `${source} lists ${plural(missingCount, 'chapter')}${languages && ` in ${languages}`}, but the pages are on no source Kuro may use. Kuro looks again from time to time.`
-        : `${source} knows the series but has no chapters${languages && ` in ${languages}`}.`
+        ? `${source ?? 'The catalogue'} lists ${plural(missingCount, 'chapter')}${languages && ` in ${languages}`}, but the pages are on no source Kuro may use. Kuro looks again from time to time.`
+        : `${source ?? 'The catalogue'} knows the series but has no chapters${languages && ` in ${languages}`}.`
     ] as const,
-    down: [CloudOff, `${source} doesn’t answer at the moment`, 'Chapters may not open until it is back. Kuro keeps trying.'] as const,
+    down: [CloudOff, source ? `${source} doesn’t answer at the moment` : 'None of its sources answers at the moment', 'Chapters may not open until that is over. Kuro keeps trying.'] as const,
     partial: [
       CircleDashed,
       `${totalCount.toLocaleString('en')} of ${plural(totalCount + missingCount, 'chapter')} can be read`,
@@ -229,7 +238,6 @@ function creditLines({ authors, artists }: MangaDetails): { role: string; names:
   if (!art || story === art) return [{ role: 'Story and art by', names: story || art }]
   return [story && { role: 'Story by', names: story }, { role: 'Art by', names: art }].filter((line) => line !== '')
 }
-
 
 async function pickCover(manga: MangaDetails): Promise<void> {
   const changed = await attempt(call('manga.pickCover', { id: manga.id }))

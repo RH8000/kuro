@@ -67,6 +67,7 @@ export function FilterButton({ items, filters, onChange, showCollections }: Filt
 
   return (
     <Popover
+      title="Filter"
       className="w-104"
       trigger={
         <Button icon={ListFilter}>
@@ -75,13 +76,13 @@ export function FilterButton({ items, filters, onChange, showCollections }: Filt
         </Button>
       }
     >
-      <div className="flex max-h-[70vh] min-h-0 flex-col gap-5 overflow-y-auto p-5">
+      <div className="flex max-h-[70vh] min-h-0 flex-col gap-5 overflow-y-auto p-5 max-sm:max-h-none max-sm:pt-2">
         <label className="flex items-center justify-between text-sm">
           Only with unread chapters
           <Switch label="Only with unread chapters" checked={filters.unreadOnly} onChange={(unreadOnly) => onChange({ ...filters, unreadOnly })} />
         </label>
         {facets.tags.length > 0 && (
-          <Group title="Genres and themes" hint="Click once to include, twice to exclude">
+          <Group title="Genres and themes" hint="Once to include, twice to exclude">
             {facets.tags.map((tag) => (
               <Chip key={tag} selected={filters.includeTags.includes(tag)} excluded={filters.excludeTags.includes(tag)} onClick={() => cycleTag(tag)}>
                 {tag}

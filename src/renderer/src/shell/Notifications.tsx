@@ -6,6 +6,7 @@ import { Cover } from '@/components/Cover'
 import { call } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { navigation } from '@/lib/navigation'
+import { isWeb } from '@/lib/platform'
 import { useNotifications } from '@/lib/query'
 import { attempt } from '@/lib/toast'
 import { IconButton } from '@/ui/Button'
@@ -44,16 +45,18 @@ export function Notifications() {
         // They count as seen once the list has been closed again.
         if (!next && unread) void attempt(call('notifications.markRead', { ids: null }))
       }}
+      title="Notifications"
+      titled
       className="w-96"
       trigger={
         <button
           type="button"
           aria-label={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-          className="no-drag relative grid size-9 place-items-center rounded-[10px] text-muted transition-colors hover:bg-ink/6 hover:text-ink data-[state=open]:bg-ink/8 data-[state=open]:text-ink"
+          className="no-drag relative grid size-9 max-sm:size-11 place-items-center rounded-[10px] text-muted transition-colors hover:bg-ink/6 hover:text-ink data-[state=open]:bg-ink/8 data-[state=open]:text-ink"
         >
           <Bell size={18} />
           {unread > 0 && (
-            <span className="absolute top-1 right-1 min-w-4 rounded-full bg-accent px-1 text-center text-[0.625rem] leading-4 font-semibold text-on-accent tabular-nums">
+            <span className="absolute top-1 right-1 max-sm:top-1.5 max-sm:right-1.5 min-w-4 rounded-full bg-accent px-1 text-center text-[0.625rem] leading-4 font-semibold text-on-accent tabular-nums">
               {unread > 99 ? '99+' : unread}
             </span>
           )}
@@ -74,9 +77,9 @@ export function Notifications() {
         )}
       </header>
       {items.length === 0 ? (
-        <p className="px-6 py-12 text-center text-sm text-muted">New chapters, finished downloads and reached goals will show up here.</p>
+        <p className="px-6 py-12 text-center text-sm text-muted">New chapters{isWeb ? '' : ', finished downloads'} and reached goals will show up here.</p>
       ) : (
-        <ul className="max-h-[60vh] min-h-0 overflow-y-auto p-1.5">
+        <ul className="max-h-[60vh] min-h-0 overflow-y-auto p-1.5 max-sm:max-h-none max-sm:px-2.5">
           {items.map((item) => {
             const Icon = ICONS[item.kind]
             return (

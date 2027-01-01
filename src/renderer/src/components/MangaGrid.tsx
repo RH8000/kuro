@@ -1,12 +1,16 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { useEffect, useRef, type MouseEvent } from 'react'
 import type { MangaCard as Card } from '@shared/types'
+import { useCompact } from '@/lib/platform'
 import { useSection } from '@/lib/settings'
 import { useListBox, useScroller } from '@/shell/scroller'
 import { MangaCard } from './MangaCard'
 import { CardSkeleton } from './Row'
 
-const GAP = 18
+/** Between covers. Phones have less room to give away. */
+const gapOf = (compact: boolean): number => (compact ? 12 : 18)
+/** How much smaller covers are on phones, so that about three of them fit next to each other. */
+const COMPACT = 0.62
 
 export interface Selection {
   ids: ReadonlySet<string>
@@ -31,15 +35,17 @@ export function MangaGrid({ items, selection, onStartSelection, note, onEnd, loa
   const scroller = useScroller()
   const list = useRef<HTMLDivElement>(null)
   const { margin, width } = useListBox(list)
-  const columns = Math.max(2, Math.floor((width + GAP) / (coverSize + GAP)))
-  const coverWidth = (width - GAP * (columns - 1)) / columns
+  const compact = useCompact()
+  const gap = gapOf(compact)
+  const columns = Math.max(2, compact ? Math.round((width + gap) / (coverSize * COMPACT + gap)) : Math.floor((width + gap) / (coverSize + gap)))
+  const coverWidth = (width - gap * (columns - 1)) / columns
   const shown = items.length + (loadingMore ? columns * 2 - (items.length % columns) : 0)
   const rows = Math.ceil(shown / columns)
 
   const virtual = useVirtualizer({
     count: width ? rows : 0,
     getScrollElement: () => scroller,
-    estimateSize: () => coverWidth * 1.5 + 66 + GAP,
+    estimateSize: () => coverWidth * 1.5 + 66 + gap,
     overscan: 2,
     scrollMargin: margin
   })
@@ -63,8 +69,8 @@ export function MangaGrid({ items, selection, onStartSelection, note, onEnd, loa
           className="absolute inset-x-0 top-0 grid"
           style={{
             gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-            columnGap: GAP,
-            paddingBottom: GAP + 4,
+            columnGap: gap,
+            paddingBottom: gap + 4,
             transform: `translateY(${row.start - margin}px)`
           }}
         >
@@ -91,7 +97,7 @@ export function MangaGrid({ items, selection, onStartSelection, note, onEnd, loa
 }
 
 export const GridSkeleton = ({ count = 18 }: { count?: number }) => (
-  <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--k-cover),1fr))] gap-x-4.5 gap-y-6">
+  <div className="grid grid-cols-[repeat(auto-fill,minmax(var(--k-cover),1fr))] gap-x-4.5 gap-y-6 max-sm:grid-cols-3 max-sm:gap-x-3">
     {Array.from({ length: count }, (_, index) => (
       <CardSkeleton key={index} />
     ))}

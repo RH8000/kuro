@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/cn'
+import { isTouch } from '@/lib/platform'
 import { Ja } from '@/ui/Dialog'
 import { IconButton } from '@/ui/Button'
 import { Skeleton } from '@/ui/Feedback'
@@ -32,6 +33,7 @@ interface RowProps {
 export function Row({ title, ja, subtitle, actions, children }: RowProps) {
   const track = useRef<HTMLDivElement>(null)
   const [edges, setEdges] = useState({ left: false, right: false })
+  const touch = isTouch()
 
   const measure = useCallback(() => {
     const element = track.current
@@ -59,7 +61,8 @@ export function Row({ title, ja, subtitle, actions, children }: RowProps) {
     <section>
       <SectionTitle title={title} ja={ja} subtitle={subtitle}>
         {actions}
-        {(edges.left || edges.right) && (
+        {/* A finger moves the shelf itself. */}
+        {!touch && (edges.left || edges.right) && (
           <>
             <IconButton icon={ChevronLeft} label="Scroll left" size="sm" disabled={!edges.left} onClick={() => turn(-1)} />
             <IconButton icon={ChevronRight} label="Scroll right" size="sm" disabled={!edges.right} onClick={() => turn(1)} />
@@ -69,7 +72,7 @@ export function Row({ title, ja, subtitle, actions, children }: RowProps) {
       <div
         ref={track}
         onScroll={measure}
-        className="-mx-8 flex scroll-px-8 gap-4.5 overflow-x-auto px-8 pt-1.5 pb-2 no-scrollbar *:w-(--k-cover) *:shrink-0"
+        className="-mx-(--k-gutter) flex scroll-px-gutter gap-4.5 overflow-x-auto px-gutter pt-1.5 pb-2 no-scrollbar *:w-(--k-shelf) *:shrink-0 max-sm:gap-3"
       >
         {children}
       </div>

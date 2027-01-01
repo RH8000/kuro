@@ -86,14 +86,15 @@ export class ImportService {
       if (!found) {
         const site = websiteFor(address)
         const { isShared } = this.sources
-        if (site) {
+        const isPublisher = publisherOf(address) !== null
+        if (site && (isPublisher || !isShared)) {
           return {
             ...candidate,
             state: 'website',
             sourceName: site.name,
-            message: publisherOf(address)
+            message: isPublisher
               ? `${site.name} opens ${isShared ? 'in a tab of its own' : 'inside Kuro'}. If you find the series in Search and read it from there, Kuro remembers where you are.`
-              : `${site.name} opens in ${isShared ? 'a tab of its own' : 'your browser'}. Save this link in Sources, with a note of where you are.`
+              : `${site.name} opens in your browser. Save this link in Sources, with a note of where you are.`
           }
         }
         const owner = this.sources.owner(address)
@@ -107,7 +108,7 @@ export class ImportService {
           message: owner
             ? `That isn’t the address of a series on ${owner.name}. Open the series there and copy its address.`
             : isShared
-              ? `${host} isn’t one of the sources Kuro reads from. Save the link to find your way back to it.`
+              ? `${host} isn’t one of the sources Kuro reads from here. The series may still be there: look for its title in Search.`
               : `Kuro doesn’t know ${host} yet. Add it as a source to read it here, or save the link and open it in your browser.`
         }
       }

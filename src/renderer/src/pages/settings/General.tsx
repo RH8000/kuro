@@ -1,43 +1,47 @@
 import { Plus, X } from 'lucide-react'
 import { COMMON_LANGUAGES, languageName } from '@shared/format'
+import type { StartPage } from '@shared/settings'
 import { call } from '@/lib/api'
 import { READER_MODES } from '@/lib/reader-options'
 import { updateSettings, usePreferences, useSection } from '@/lib/settings'
+import { isWeb } from '@/lib/platform'
 import { attempt } from '@/lib/toast'
 import { Button } from '@/ui/Button'
+import type { Option } from '@/ui/Controls'
 import { Popover, PopoverClose } from '@/ui/Popover'
 import { ChoiceRow, Group, Row, SelectRow, ToggleRow } from './parts'
 
+const START_PAGES: Option<StartPage>[] = [
+  { value: 'home', label: 'Home' },
+  { value: 'discover', label: 'Discover' },
+  { value: 'library', label: 'My Library' },
+  { value: 'history', label: 'History' },
+  ...(isWeb ? [] : [{ value: 'downloads', label: 'Downloads' } as const])
+]
+
 export function General() {
-  const { launchOnStartup, hardwareAcceleration } = useSection('general')
-  const startedWith = usePreferences((state) => state.app.hardwareAcceleration)
+  const { launchOnStartup } = useSection('general')
 
   return (
     <>
       <Group title="Starting up">
-        <ToggleRow section="general" name="launchOnStartup" label="Open Kuro when Windows starts" keywords="launch startup boot sign in" />
-        <ToggleRow section="general" name="startMinimized" label="Start in the tray" hint="Only when Windows opens it. The window appears when you click the tray icon." disabled={!launchOnStartup} keywords="minimised minimized" />
-        <ToggleRow section="general" name="restoreSession" label="Continue where you left off" hint="Returns to the last screen, or to the exact page you were reading" keywords="restore session" />
-        <SelectRow
-          section="general"
-          name="startPage"
-          label="Start page"
-          hint="Shown when there is nothing to return to"
-          options={[
-            { value: 'home', label: 'Home' },
-            { value: 'discover', label: 'Discover' },
-            { value: 'library', label: 'My Library' },
-            { value: 'history', label: 'History' },
-            { value: 'downloads', label: 'Downloads' }
-          ]}
-        />
-        <ToggleRow section="general" name="startupAnimation" label="Startup animation" hint="Draws the logo while your library loads" />
+        {!isWeb && (
+          <>
+            <ToggleRow section="general" name="launchOnStartup" label="Open Kuro when Windows starts" keywords="launch startup boot sign in" />
+            <ToggleRow section="general" name="startMinimized" label="Start in the tray" hint="Only when Windows opens it. The window appears when you click the tray icon." disabled={!launchOnStartup} keywords="minimised minimized" />
+            <ToggleRow section="general" name="restoreSession" label="Continue where you left off" hint="Returns to the last screen, or to the exact page you were reading" keywords="restore session" />
+          </>
+        )}
+        <SelectRow section="general" name="startPage" label="Start page" hint={isWeb ? 'What you see first when you come here' : 'Shown when there is nothing to return to'} options={START_PAGES} />
+        {!isWeb && <ToggleRow section="general" name="startupAnimation" label="Startup animation" hint="Draws the logo while your library loads" />}
       </Group>
 
-      <Group title="Window">
-        <ToggleRow section="general" name="minimizeToTray" label="Minimise to the tray" keywords="minimize" />
-        <ToggleRow section="general" name="closeToTray" label="Keep running when closed" hint="Closing the window leaves Kuro in the tray, so downloads and update checks continue" keywords="close to tray background" />
-      </Group>
+      {!isWeb && (
+        <Group title="Window">
+          <ToggleRow section="general" name="minimizeToTray" label="Minimise to the tray" keywords="minimize" />
+          <ToggleRow section="general" name="closeToTray" label="Keep running when closed" hint="Closing the window leaves Kuro in the tray, so downloads and update checks continue" keywords="close to tray background" />
+        </Group>
+      )}
 
       <Group title="Reading">
         <SelectRow
@@ -63,27 +67,35 @@ export function General() {
       </Group>
 
       <Group title="Staying up to date">
-        <ToggleRow section="updates" name="automatic" label="Look for new chapters automatically" hint="How often, and for which series, is up to you in Library" keywords="update check" />
-        <ToggleRow section="general" name="checkForUpdates" label="Look for new versions of Kuro" hint="Only has an effect in builds that were given an update address. See About." keywords="app updates" />
+        <ToggleRow section="updates" name="automatic" label="Look for new chapters automatically" hint={isWeb ? 'For which series is up to you in Library' : 'How often, and for which series, is up to you in Library'} keywords="update check" />
+        {!isWeb && <ToggleRow section="general" name="checkForUpdates" label="Look for new versions of Kuro" hint="Only has an effect in builds that were given an update address. See About." keywords="app updates" />}
       </Group>
 
-      <Group title="Performance">
-        <Row
-          label="Hardware acceleration"
-          hint={hardwareAcceleration === startedWith ? 'Draws the interface with your graphics card. Switch it off if you see flickering or black areas.' : 'Takes effect after a restart.'}
-          keywords="gpu graphics performance"
-        >
-          {hardwareAcceleration !== startedWith && (
-            <Button size="sm" variant="primary" onClick={() => void attempt(call('app.relaunch'))}>
-              Restart now
-            </Button>
-          )}
-          <Button size="sm" onClick={() => void updateSettings({ general: { hardwareAcceleration: !hardwareAcceleration } })}>
-            Turn {hardwareAcceleration ? 'off' : 'on'}
-          </Button>
-        </Row>
-      </Group>
+      {!isWeb && <Performance />}
     </>
+  )
+}
+
+function Performance() {
+  const { hardwareAcceleration } = useSection('general')
+  const startedWith = usePreferences((state) => state.app.hardwareAcceleration)
+  return (
+    <Group title="Performance">
+      <Row
+        label="Hardware acceleration"
+        hint={hardwareAcceleration === startedWith ? 'Draws the interface with your graphics card. Switch it off if you see flickering or black areas.' : 'Takes effect after a restart.'}
+        keywords="gpu graphics performance"
+      >
+        {hardwareAcceleration !== startedWith && (
+          <Button size="sm" variant="primary" onClick={() => void attempt(call('app.relaunch'))}>
+            Restart now
+          </Button>
+        )}
+        <Button size="sm" onClick={() => void updateSettings({ general: { hardwareAcceleration: !hardwareAcceleration } })}>
+          Turn {hardwareAcceleration ? 'off' : 'on'}
+        </Button>
+      </Row>
+    </Group>
   )
 }
 
@@ -119,6 +131,7 @@ function LanguagesRow() {
         ))}
         {preferredLanguages.length < 12 && (
           <Popover
+            title="Add a language"
             align="start"
             className="w-60"
             trigger={
@@ -127,11 +140,11 @@ function LanguagesRow() {
               </Button>
             }
           >
-            <ul className="max-h-72 min-h-0 overflow-y-auto p-1.5">
+            <ul className="max-h-72 min-h-0 overflow-y-auto p-1.5 max-sm:max-h-none max-sm:px-3 max-sm:pb-4">
               {others.map((code) => (
                 <li key={code}>
-                  <PopoverClose asChild>
-                    <button type="button" onClick={() => change([...preferredLanguages, code])} className="w-full rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-ink/8">
+                  <PopoverClose>
+                    <button type="button" onClick={() => change([...preferredLanguages, code])} className="w-full rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-ink/8 max-sm:py-3">
                       {languageName(code)}
                     </button>
                   </PopoverClose>

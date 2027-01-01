@@ -94,11 +94,11 @@ describe('coming in', () => {
     const { payload } = await readSome(one)
     await one.call('library.add', { id: GARDEN, status: 'reading' })
     await one.call('manga.setNotes', { id: GARDEN, notes: 'The pond is a mirror.' })
-    await one.call('webmarks.save', { url: 'https://example.test/', title: 'Mine', note: '' })
+    await one.call('collections.create', { name: 'Mine', description: '', color: '#8B5CF6' })
     await one.call('profile.update', { username: 'One' })
 
     expect(await two.call('library.list', undefined)).toEqual([])
-    expect(await two.call('webmarks.list', undefined)).toEqual([])
+    expect(await two.call('collections.list', undefined)).toEqual([])
     expect((await two.call('app.bootstrap', undefined)).profile.username).toBe('')
     expect(await two.call('manga.get', { id: GARDEN })).toMatchObject({ notes: '', inLibrary: false, readCount: 0 })
     expect((await two.call('history.list', { offset: 0, limit: 20, text: '' })).total).toBe(0)
@@ -459,6 +459,8 @@ describe('running it', () => {
     const { sources, titles } = await visitor.call('catalogue.overview', undefined)
     expect(titles).toBe(2)
     expect(sources.map(({ name, state }) => [name, state])).toEqual([['MangaDex', 'ready'], [expect.any(String), 'waiting']])
+    // Titles are counted here, and there are more chapters than that.
+    expect(sources[0]).toMatchObject({ titles: 2, readable: 2 })
 
     const people = await admin.call('admin.people', { text: 'mik', offset: 0 })
     expect(people).toMatchObject({ total: 1, items: [{ name: 'Mika', role: 'reader' }] })

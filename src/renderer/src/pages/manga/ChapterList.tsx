@@ -13,6 +13,7 @@ import {
   CircleSlash,
   CloudDownload,
   Download,
+  EllipsisVertical,
   ExternalLink,
   FileDown,
   Globe,
@@ -27,12 +28,14 @@ import { canOpen, chapterName, groupChapters, isClosed, isGone, isOfficial, isRe
 import { formatRelative, languageName, plural } from '@shared/format'
 import { publisherOf } from '@shared/publishers'
 import type { Chapter, MangaDetails } from '@shared/types'
+import type { TitleOffers } from '@shared/web-api'
 import { SelectionBar } from '@/components/SelectionBar'
-import { download, openWebsite, sayUnavailable } from '@/lib/actions'
+import { download, openChapter, openWebsite, sayUnavailable } from '@/lib/actions'
 import { call } from '@/lib/api'
 import { cn } from '@/lib/cn'
-import { navigation, usePageState } from '@/lib/navigation'
-import { patchChapters } from '@/lib/query'
+import { usePageState } from '@/lib/navigation'
+import { isWeb } from '@/lib/platform'
+import { patchChapters, useOffers } from '@/lib/query'
 import { attempt } from '@/lib/toast'
 import { useListBox, useScroller } from '@/shell/scroller'
 import { Button, IconButton } from '@/ui/Button'
@@ -50,7 +53,7 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'free', label: 'Readable' },
   { value: 'all', label: 'All' },
   { value: 'unread', label: 'Unread' },
-  { value: 'downloaded', label: 'Saved' },
+  ...(isWeb ? [] : [{ value: 'downloaded', label: 'Saved' } as const]),
   { value: 'bookmarked', label: 'Bookmarked' }
 ]
 
@@ -96,6 +99,7 @@ export function ChapterList({ manga, query }: { manga: MangaDetails; query: UseQ
   const [selected, setSelected] = useState<ReadonlySet<string> | null>(null)
   const anchor = useRef<string | null>(null)
   const { data: chapters } = query
+  const { data: offers } = useOffers(manga.id, query.isFetched)
 
   const groups = useMemo(() => groupChapters(chapters ?? [], manga.volumeOrder), [chapters, manga.volumeOrder])
   const closed = useMemo(() => groups.filter(isClosed).length, [groups])
@@ -138,8 +142,8 @@ export function ChapterList({ manga, query }: { manga: MangaDetails; query: UseQ
           <Ja>話数</Ja>
           {groups.length > 0 && <span className="text-sm font-normal text-faint tabular-nums">{(filter === 'all' ? groups.length : groups.length - closed).toLocaleString('en')}</span>}
         </h2>
-        <SearchInput value={text} onChange={setText} placeholder="Find a chapter" aria-label="Find a chapter" className="max-w-44 grow basis-36" />
-        <Segmented label="Show" value={filter} onChange={setFilter} options={closed > 0 ? FILTERS : FILTERS.slice(1)} />
+        <SearchInput value={text} onChange={setText} placeholder="Find a chapter" aria-label="Find a chapter" className="max-w-44 grow basis-36 max-sm:order-last max-sm:max-w-none max-sm:basis-full" />
+        <Segmented label="Show" value={filter} onChange={setFilter} options={closed > 0 ? FILTERS : FILTERS.slice(1)} className="max-sm:order-1" />
         {!manga.isLocal && <LanguagePicker manga={manga} />}
         <IconButton
           icon={descending ? ArrowDownWideNarrow : ArrowDownNarrowWide}
@@ -164,6 +168,8 @@ export function ChapterList({ manga, query }: { manga: MangaDetails; query: UseQ
         <Rows
           rows={rows}
           manga={manga}
+          // Only worth a word where there is more than one it could be.
+          offers={offers && offers.sources.length > 1 ? offers : undefined}
           showLanguage={selectedLanguages.length > 1}
           selected={selected}
           onToggleSelect={toggle}
@@ -226,6 +232,7 @@ function NoChapters({ manga, filtered }: { manga: MangaDetails; filtered: boolea
 interface RowsProps {
   rows: RowModel[]
   manga: MangaDetails
+  offers: TitleOffers | undefined
   showLanguage: boolean
   selected: ReadonlySet<string> | null
   onToggleSelect: (event: MouseEvent, chapter: Chapter) => void
@@ -235,7 +242,7 @@ interface RowsProps {
 }
 
 /** Only the rows on screen exist, so a series with a thousand chapters scrolls like one with ten. */
-function Rows({ rows, manga, showLanguage, selected, onToggleSelect, expanded, onToggleExpand, onStartSelection }: RowsProps) {
+function Rows({ rows, manga, offers, showLanguage, selected, onToggleSelect, expanded, onToggleExpand, onStartSelection }: RowsProps) {
   const scroller = useScroller()
   const list = useRef<HTMLDivElement>(null)
   const { margin } = useListBox(list)
@@ -258,6 +265,7 @@ function Rows({ rows, manga, showLanguage, selected, onToggleSelect, expanded, o
             <ChapterRow
               row={row}
               manga={manga}
+              offers={offers}
               showLanguage={showLanguage || row.kind === 'version'}
               selection={selected && row.kind === 'chapter' ? selected.has(row.chapter.id) : null}
               onToggleSelect={onToggleSelect}
@@ -275,6 +283,8 @@ function Rows({ rows, manga, showLanguage, selected, onToggleSelect, expanded, o
 interface ChapterRowProps {
   row: RowModel
   manga: MangaDetails
+  /** Given where chapters come from several sources. */
+  offers: TitleOffers | undefined
   showLanguage: boolean
   selection: boolean | null
   onToggleSelect: (event: MouseEvent, chapter: Chapter) => void
@@ -283,7 +293,7 @@ interface ChapterRowProps {
   onStartSelection: (chapter: Chapter) => void
 }
 
-function ChapterRow({ row, manga, showLanguage, selection, onToggleSelect, expanded, onToggleExpand, onStartSelection }: ChapterRowProps) {
+function ChapterRow({ row, manga, offers, showLanguage, selection, onToggleSelect, expanded, onToggleExpand, onStartSelection }: ChapterRowProps) {
   const { chapter } = row
   const isVersion = row.kind === 'version'
   const read = isVersion ? chapter.read : row.group.versions.some((version) => version.read)
@@ -299,6 +309,7 @@ function ChapterRow({ row, manga, showLanguage, selection, onToggleSelect, expan
   const details = [
     // Only where readers translate is there something to say about who didn't.
     chapter.groups.join(' & ') || (manga.sourceId === 'mangadex' ? 'No group' : isVersion && (chapter.title ?? chapterName(chapter))),
+    offers?.chapters[chapter.id]?.map((place) => offers.sources[place]?.name).join(', '),
     showLanguage && !manga.isLocal && languageName(chapter.language),
     dated && formatRelative(chapter.uploadedAt!),
     !dated && chapter.pageCount && plural(chapter.pageCount, 'page'),
@@ -310,14 +321,14 @@ function ChapterRow({ row, manga, showLanguage, selection, onToggleSelect, expan
     if (selecting) onToggleSelect(event, chapter)
     else if (gone) sayUnavailable(chapter)
     else if (access === 'browser') void openWebsite(chapter.externalUrl)
-    else navigation.read(chapter.id)
+    else openChapter(chapter)
   }
   const name = chapterName(chapter)
 
   return (
     <div
       onContextMenu={(event) => openMenu(event, () => chapterMenu(manga, chapter, isVersion ? undefined : onStartSelection))}
-      className={cn('group relative flex h-full items-center gap-3.5 rounded-xl px-3 transition-colors hover:bg-ink/5', isVersion && 'ml-9', selection && 'bg-accent/12 hover:bg-accent/16')}
+      className={cn('group relative flex h-full items-center gap-3.5 rounded-xl px-3 transition-colors hover:bg-ink/5', isVersion && 'ml-9 max-sm:ml-5', selection && 'bg-accent/12 hover:bg-accent/16')}
     >
       <button type="button" onClick={open} aria-label={gone ? `${name}, can’t be read at the moment` : access === 'browser' ? `Open on the publisher’s website: ${name}` : access === 'closed' ? `${name}, not free at the moment` : `Read ${name}`} className="absolute inset-0 rounded-xl -outline-offset-2" />
       {selecting ? (
@@ -357,8 +368,8 @@ function ChapterRow({ row, manga, showLanguage, selection, onToggleSelect, expan
         {isReadable(saved) ? (
           !selecting && <DownloadState chapter={saved} canDownload={manga.canDownload} />
         ) : access === 'site' ? (
-          <Tooltip label={`Opens on ${site}, inside Kuro`}>
-            <Globe size={15} className="mr-2 text-faint" />
+          <Tooltip label={`Opens on ${site}, ${isWeb ? 'in a tab of its own' : 'inside Kuro'}`}>
+            {isWeb ? <ExternalLink size={15} className="mr-2 text-faint" /> : <Globe size={15} className="mr-2 text-faint" />}
           </Tooltip>
         ) : gone ? (
           <Tooltip label="Listed, but its pages aren’t available">
@@ -390,7 +401,17 @@ function ChapterRow({ row, manga, showLanguage, selection, onToggleSelect, expan
             label={read ? 'Mark as unread' : 'Mark as read'}
             size="sm"
             onClick={() => void setRead(manga.id, isVersion ? [chapter] : row.group.versions, !read)}
-            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
+            className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 touch:hidden"
+          />
+        )}
+        {/* Without a pointer that could rest on a row, everything is behind one button. */}
+        {!selecting && (
+          <IconButton
+            icon={EllipsisVertical}
+            label="More options"
+            size="sm"
+            onClick={(event) => openMenu(event, () => chapterMenu(manga, chapter, isVersion ? undefined : onStartSelection))}
+            className="hidden touch:inline-flex"
           />
         )}
       </div>
@@ -431,14 +452,15 @@ async function setRead(mangaId: string, chapters: Chapter[], read: boolean): Pro
 }
 
 function chapterMenu(manga: MangaDetails, chapter: Chapter, onStartSelection?: (chapter: Chapter) => void): MenuItem[] {
-  const read = { label: 'Read', icon: BookOpen, onSelect: () => navigation.read(chapter.id) }
+  const read = { label: 'Read', icon: BookOpen, onSelect: () => openChapter(chapter) }
   const inBrowser = { label: 'Open in your browser', icon: ExternalLink, onSelect: () => void openWebsite(chapter.externalUrl) }
   const opening: MenuItem[] = isReadable(chapter)
     ? [read]
     : {
         pages: [read],
-        site: [read, inBrowser],
-        closed: [{ ...read, label: 'Open the website', icon: Globe }, inBrowser],
+        // On the website, both would do the same.
+        site: isWeb ? [read] : [read, inBrowser],
+        closed: isWeb ? [{ ...inBrowser, label: 'Open the website' }] : [{ ...read, label: 'Open the website', icon: Globe }, inBrowser],
         browser: [{ ...inBrowser, label: 'Open on the publisher’s website' }],
         gone: [{ ...read, icon: CircleSlash, label: 'Can’t be read at the moment', disabled: true }]
       }[chapter.access]
@@ -476,22 +498,23 @@ function LanguagePicker({ manga }: { manga: MangaDetails }) {
   }
   return (
     <Popover
-      className="w-64 p-2"
+      title="Translations to list"
+      className="w-64 p-2 max-sm:px-3 max-sm:pb-4"
       trigger={
-        <Button variant="ghost" icon={Languages}>
+        <Button variant="ghost" icon={Languages} className="max-sm:order-1">
           {chosen.length === 1 ? languageName(chosen[0]!) : plural(chosen.length, 'language')}
         </Button>
       }
     >
-      <p className="px-2 pt-1 pb-2 text-xs text-faint">Translations to list</p>
-      <div className="flex max-h-72 min-h-0 flex-col overflow-y-auto">
+      <p className="px-2 pt-1 pb-2 text-xs text-faint max-sm:hidden">Translations to list</p>
+      <div className="flex max-h-72 min-h-0 flex-col overflow-y-auto max-sm:max-h-none">
         {sorted.map((language) => (
           <Checkbox
             key={language}
             label={languageName(language)}
             checked={chosen.includes(language)}
             onChange={(checked) => set(checked ? [...chosen, language] : chosen.filter((entry) => entry !== language))}
-            className="rounded-lg px-2 py-1.5 hover:bg-ink/6"
+            className="rounded-lg px-2 py-1.5 hover:bg-ink/6 max-sm:py-2.5"
           >
             <span className="flex-1">{languageName(language)}</span>
           </Checkbox>

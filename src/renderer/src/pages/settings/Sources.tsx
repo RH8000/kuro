@@ -2,6 +2,7 @@ import { Plug, Plus, ShieldCheck, X } from 'lucide-react'
 import { useState } from 'react'
 import { openDialog } from '@/lib/dialogs'
 import { navigation } from '@/lib/navigation'
+import { isWeb } from '@/lib/platform'
 import { updateSettings, useSection } from '@/lib/settings'
 import { Button } from '@/ui/Button'
 import { Chip } from '@/ui/Controls'
@@ -33,18 +34,28 @@ export function Sources() {
         </Row>
       </Group>
 
-      <Group title="Connections">
-        <Row label="Manage sources" hint="Switch sources on and off, choose their languages, and connect your own catalogues" keywords="mangadex opds komga">
-          <Button size="sm" icon={Plug} onClick={() => navigation.go({ page: 'sources' })}>
-            Open Sources
-          </Button>
-        </Row>
-        <Row label="Add your own" hint="Read from a website, a source file, a comic server or a folder" keywords="import custom website extension json">
-          <Button size="sm" icon={Plus} onClick={() => openDialog({ kind: 'source' })}>
-            Add a source
-          </Button>
-        </Row>
-        <ToggleRow section="sources" name="bannerArtwork" label="Wide artwork for the banner" hint="Looks up popular titles at AniList. Nothing about you or your library is sent." keywords="anilist home" />
+      <Group title={isWeb ? 'Where it comes from' : 'Connections'}>
+        {isWeb ? (
+          <Row label="Sources" hint="Which websites Kuro reads from, why it may, and how much of each can be read" keywords="mangadex websites">
+            <Button size="sm" icon={Plug} onClick={() => navigation.go({ page: 'sources' })}>
+              See them
+            </Button>
+          </Row>
+        ) : (
+          <>
+            <Row label="Manage sources" hint="Switch sources on and off, choose their languages, and connect your own catalogues" keywords="mangadex opds komga">
+              <Button size="sm" icon={Plug} onClick={() => navigation.go({ page: 'sources' })}>
+                Open Sources
+              </Button>
+            </Row>
+            <Row label="Add your own" hint="Read from a website, a source file, a comic server or a folder" keywords="import custom website extension json">
+              <Button size="sm" icon={Plus} onClick={() => openDialog({ kind: 'source' })}>
+                Add a source
+              </Button>
+            </Row>
+            <ToggleRow section="sources" name="bannerArtwork" label="Wide artwork for the banner" hint="Looks up popular titles at AniList. Nothing about you or your library is sent." keywords="anilist home" />
+          </>
+        )}
         <BlockedGroups />
       </Group>
     </>

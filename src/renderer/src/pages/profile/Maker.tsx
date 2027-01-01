@@ -8,6 +8,7 @@ import { Logo } from '@/components/Logo'
 import { call } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { ACCENT_COLORS } from '@/lib/labels'
+import { isWeb } from '@/lib/platform'
 import { queryClient } from '@/lib/query'
 import { previewAccent, updateProfile, updateSettings, usePreferences, useProfile, useSection, useThemeAccent } from '@/lib/settings'
 import { attempt } from '@/lib/toast'
@@ -70,7 +71,8 @@ export function useMaker(onSaved?: () => void): Maker {
     event.preventDefault()
     if (choosing) return
     const { accent, ...details } = { ...draft, username: draft.username.trim(), bio: draft.bio.trim() }
-    if (!details.username) {
+    // On the website there is an account, which has a name or is a guest's.
+    if (!details.username && !isWeb) {
       setNameless(true)
       nameField.current?.focus()
       return

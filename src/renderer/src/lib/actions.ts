@@ -9,6 +9,7 @@ import { call } from './api'
 import { confirm } from './dialogs'
 import { skippedChapters } from './labels'
 import { navigation } from './navigation'
+import { isWeb } from './platform'
 import { queryClient } from './query'
 import { currentSettings, updateSettings } from './settings'
 import { attempt, toast } from './toast'
@@ -87,6 +88,15 @@ export async function startReading(card: Continuing): Promise<void> {
   navigation.read(chapterId)
 }
 
+/**
+ * Opens a chapter in the reader. On the website, a publisher's page can't be shown inside another one, so it
+ * gets a tab of its own, and the reader says where somebody is for when they come back.
+ */
+export function openChapter({ id, access, externalUrl }: Pick<Chapter, 'id' | 'access' | 'externalUrl'>): void {
+  if (isWeb && access === 'site') void openWebsite(externalUrl)
+  navigation.read(id)
+}
+
 /** Says why a chapter doesn't open, where a click on it can't do anything else. */
 export function sayUnavailable(chapter: Pick<Chapter, 'number' | 'volume' | 'title'>): void {
   toast.info(`${chapterName(chapter)} can’t be read at the moment`, { body: 'It is listed, but no source Kuro may use has its pages. Kuro looks again from time to time.' })
@@ -121,9 +131,9 @@ export async function showTeenTitles(): Promise<void> {
   })
 }
 
-/** Opens a publisher's website inside Kuro, and any other in the browser. */
+/** Opens a publisher's website inside the app, and any other in the browser. */
 export function visitWebsite(url: string): void {
-  if (publisherOf(url)) navigation.go({ page: 'site', url })
+  if (!isWeb && publisherOf(url)) navigation.go({ page: 'site', url })
   else void openWebsite(url)
 }
 

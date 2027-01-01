@@ -5,15 +5,17 @@ import { Page } from '@/components/Page'
 import { checkForUpdates } from '@/lib/actions'
 import { openDialog } from '@/lib/dialogs'
 import { navigation } from '@/lib/navigation'
+import { isTouch, isWeb, useCompact } from '@/lib/platform'
 import { useLibrary } from '@/lib/query'
 import { useWindow } from '@/lib/window'
-import { Button } from '@/ui/Button'
+import { Button, IconButton } from '@/ui/Button'
 import { EmptyState, ErrorState } from '@/ui/Feedback'
 import { LibraryView } from './library/LibraryView'
 
 export default function Library({ favourites = false, tag }: { favourites?: boolean; tag?: string }) {
   const { data, error, refetch } = useLibrary()
   const checking = useWindow((state) => state.tasks.updates !== undefined)
+  const compact = useCompact()
   const items = useMemo(() => (favourites ? data?.filter((item) => item.favourite) : data), [data, favourites])
   if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} className="pt-48" />
 
@@ -24,11 +26,14 @@ export default function Library({ favourites = false, tag }: { favourites?: bool
       description={items?.length ? plural(items.length, 'series', 'series') : undefined}
       actions={
         !favourites &&
-        !!data?.length && (
+        !!data?.length &&
+        (compact ? (
+          <IconButton variant="secondary" icon={RefreshCw} label="Check for new chapters" disabled={checking} iconClassName={checking ? 'animate-spin' : undefined} onClick={() => void checkForUpdates(null)} />
+        ) : (
           <Button icon={RefreshCw} busy={checking} onClick={() => void checkForUpdates(null)}>
             Check for new chapters
           </Button>
-        )
+        ))
       }
     >
       <LibraryView items={items} tabs={!favourites} initialTag={tag} empty={favourites ? <NoFavourites /> : <EmptyLibrary />} />
@@ -52,7 +57,7 @@ const EmptyLibrary = () => (
       </>
     }
   >
-    Paste a MangaDex link, drop in comics you own, or add something from Discover.
+    {isWeb ? 'Add something from Discover, or paste the link of a series you know.' : 'Paste a MangaDex link, drop in comics you own, or add something from Discover.'}
   </EmptyState>
 )
 
@@ -67,6 +72,6 @@ const NoFavourites = () => (
       </Button>
     }
   >
-    Press the heart on any cover to keep it here.
+    {isTouch() ? 'Press the heart on the page of a title, or hold its cover, to keep it here.' : 'Press the heart on any cover to keep it here.'}
   </EmptyState>
 )

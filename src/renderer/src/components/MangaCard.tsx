@@ -1,9 +1,10 @@
 import { Check, CircleSlash, CloudOff, Ellipsis, Heart, Play, Plus } from 'lucide-react'
-import { memo, type MouseEvent } from 'react'
+import { memo, useRef, type MouseEvent } from 'react'
 import { plural } from '@shared/format'
 import { hasStarted } from '@shared/library-query'
 import type { MangaCard as Card } from '@shared/types'
 import { addToLibrary, startReading, toggleFavourite } from '@/lib/actions'
+import { useLook } from '@/lib/availability'
 import { cn } from '@/lib/cn'
 import { availabilityLabel } from '@/lib/labels'
 import { navigation } from '@/lib/navigation'
@@ -25,6 +26,8 @@ const GLASS = 'grid size-8 place-items-center rounded-lg bg-black/55 text-white 
 
 export const MangaCard = memo(function MangaCard({ manga, note, selection, onStartSelection, className }: MangaCardProps) {
   const { showUnread, showProgress } = useSection('library')
+  const box = useRef<HTMLElement>(null)
+  useLook(box, manga)
   const started = hasStarted(manga)
   const progress = manga.totalCount ? (manga.readCount + manga.continueProgress) / manga.totalCount : 0
   const selecting = selection?.active ?? false
@@ -38,9 +41,10 @@ export const MangaCard = memo(function MangaCard({ manga, note, selection, onSta
 
   return (
     <article
+      ref={box}
       data-manga={manga.id}
       className={cn('group/card relative flex min-w-0 flex-col', className)}
-      onContextMenu={(event) => openMenu(event, () => mangaMenu(manga, { onStartSelection }))}
+      onContextMenu={(event) => openMenu(event, () => mangaMenu(manga, { onStartSelection }), manga.title)}
     >
       <div
         className={cn(
@@ -58,7 +62,7 @@ export const MangaCard = memo(function MangaCard({ manga, note, selection, onSta
           className="absolute inset-0 rounded-card -outline-offset-2"
         />
         {!selecting && (
-          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/80 via-black/15 to-black/25 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100" />
+          <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/80 via-black/15 to-black/25 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 touch:hidden" />
         )}
 
         {/* Resting state: what matters at a glance. */}
@@ -87,14 +91,15 @@ export const MangaCard = memo(function MangaCard({ manga, note, selection, onSta
         </div>
 
         {unreadable && (
-          <p className="pointer-events-none absolute inset-x-2 bottom-2 flex h-7 items-center justify-center gap-1.5 rounded-md bg-black/70 px-1.5 text-xs font-medium text-white/90 transition-opacity group-focus-within/card:opacity-0 group-hover/card:opacity-0">
+          <p className="pointer-events-none absolute inset-x-2 bottom-2 flex h-7 items-center justify-center gap-1.5 rounded-md bg-black/70 px-1.5 text-xs font-medium text-white/90 transition-opacity group-focus-within/card:opacity-0 group-hover/card:opacity-0 touch:opacity-100!">
             {manga.availability === 'down' ? <CloudOff size={13} className="shrink-0 @max-[8rem]/card:hidden" /> : <CircleSlash size={13} className="shrink-0 @max-[8rem]/card:hidden" />}
             <span className="truncate">{availabilityLabel(manga)}</span>
           </p>
         )}
 
         {!selecting && (
-          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-2 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 *:pointer-events-auto">
+          // Fingers can't rest on a cover. They open it, or hold it for the menu.
+          <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-2 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 *:pointer-events-auto touch:hidden">
             <div className="flex justify-between self-stretch">
               <button
                 type="button"

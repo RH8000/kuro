@@ -27,16 +27,18 @@ export function Dialog({ open, onClose, title, ja, description, footer, sticky, 
     <Primitive.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <Primitive.Portal>
         <Primitive.Overlay className="fixed inset-0 z-60 bg-black/60 backdrop-blur-[3px] data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
-        <div className="pointer-events-none fixed inset-0 z-60 grid grid-cols-1 place-items-center p-6">
+        {/* On phones it comes up from the bottom edge, like every other panel there. */}
+        <div className="pointer-events-none fixed inset-0 z-60 grid grid-cols-1 place-items-center p-6 max-sm:items-end max-sm:p-0">
           <Primitive.Content
             onInteractOutside={(event) => (sticky || isMessage(event.target)) && event.preventDefault()}
             {...(description ? {} : { 'aria-describedby': undefined })}
             className={cn(
               'pointer-events-auto flex max-h-[min(calc(100vh-3rem),52rem)] w-full max-w-lg flex-col overflow-hidden rounded-2xl border border-line-strong bg-surface shadow-pop outline-none data-[state=closed]:animate-dialog-out data-[state=open]:animate-dialog-in',
-              className
+              className,
+              'max-sm:max-h-[calc(100dvh-2.5rem)] max-sm:max-w-none max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:pb-[env(safe-area-inset-bottom)] max-sm:data-[state=closed]:animate-sheet-out max-sm:data-[state=open]:animate-sheet-in'
             )}
           >
-            <header className="flex items-start gap-4 px-6 pt-5 pb-4">
+            <header className="flex items-start gap-4 px-6 pt-5 pb-4 max-sm:px-5">
               <div className="min-w-0 flex-1">
                 <Primitive.Title className="flex items-baseline gap-2.5 text-lg font-semibold tracking-tight">
                   {title}
@@ -46,8 +48,8 @@ export function Dialog({ open, onClose, title, ja, description, footer, sticky, 
               </div>
               <IconButton icon={X} label="Close" size="sm" onClick={onClose} className="-mt-0.5 -mr-2" />
             </header>
-            <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6">{children}</div>
-            {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-bg/30 px-6 py-4">{footer}</footer>}
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 pb-6 max-sm:px-5">{children}</div>
+            {footer && <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-line bg-bg/30 px-6 py-4 max-sm:px-5">{footer}</footer>}
           </Primitive.Content>
         </div>
       </Primitive.Portal>

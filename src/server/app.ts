@@ -65,8 +65,7 @@ const KEEPS: ReadonlySet<ApiChannel> = new Set<ApiChannel>([
   'manga.setNotes',
   'manga.setCurrentChapter',
   'profile.update',
-  'themes.save',
-  'webmarks.save'
+  'themes.save'
 ])
 
 /** What makes more work than the rest, and how much more. */

@@ -12,6 +12,7 @@ import { Page } from '@/components/Page'
 import { call } from '@/lib/api'
 import { DEMOGRAPHIC_LABELS } from '@/lib/labels'
 import { navigation, usePageState } from '@/lib/navigation'
+import { isTouch, isWeb } from '@/lib/platform'
 import { uniqueById, useDiscover, useHidden, useLiveCards, useMore, useShelf, useSources, useTags } from '@/lib/query'
 import { useSection } from '@/lib/settings'
 import { attempt } from '@/lib/toast'
@@ -48,7 +49,7 @@ export default function Discover({ tag, publisher }: { tag?: string; publisher?:
 
   return (
     <Page title="Discover" ja="発見" description={<SourceLine />} actions={online && <SurpriseMe />}>
-      <OwnSourceLinks />
+      {!__WEB__ && <OwnSourceLinks />}
       {!online ? (
         <>
           <EmptyState
@@ -95,7 +96,7 @@ function SourceLine() {
   const { contentFilter } = useSection('sources')
   return (
     <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      {shelf ? `Most of this comes from ${shelf.sourceName}.` : 'Find something new to read.'}
+      {shelf && !isWeb ? `Most of this comes from ${shelf.sourceName}.` : 'Find something new to read.'}
       <button type="button" onClick={() => navigation.go({ page: 'settings', section: 'sources' })} className="inline-flex items-center gap-1.5 text-faint transition-colors hover:text-ink">
         <ShieldCheck size={14} /> {contentFilter === 'safe' ? 'All-ages titles only' : 'All-ages and teen titles'}
       </button>
@@ -149,7 +150,7 @@ function Shelves({ onShowAll }: { onShowAll: (query: Partial<Query>) => void }) 
           }
         />
       ))}
-      <FreeComics />
+      {!__WEB__ && <FreeComics />}
     </div>
   )
 }
@@ -173,7 +174,7 @@ function Filters({ query, tags, onChange, showing }: FiltersProps) {
       key={tag.id}
       selected={query.includedTags.includes(tag.id)}
       excluded={query.excludedTags.includes(tag.id)}
-      title="Click to include, click again or right-click to exclude"
+      title={isTouch() ? undefined : 'Click to include, click again or right-click to exclude'}
       onClick={() => onChange(cycleTag(query, tag.id))}
       onContextMenu={() => onChange(excludeTag(query, tag.id))}
     >
@@ -181,8 +182,8 @@ function Filters({ query, tags, onChange, showing }: FiltersProps) {
     </Chip>
   )
   return (
-    <div className="mb-9">
-      <div className="flex flex-wrap items-center gap-1.5">
+    <div className="mb-9 max-sm:mb-6">
+      <div className="flex flex-wrap items-center gap-1.5 max-sm:-mx-(--k-gutter) max-sm:flex-nowrap max-sm:overflow-x-auto max-sm:px-gutter max-sm:no-scrollbar max-sm:*:shrink-0">
         {tags ? quick.map(chip) : Array.from({ length: 15 }, (_, index) => <Skeleton key={index} className="h-7.5 w-22" />)}
         {others.map(chip)}
         <AllFilters query={query} tags={tags ?? []} onChange={onChange} />
@@ -258,6 +259,7 @@ function AllFilters({ query, tags, onChange }: { query: Query; tags: Tag[]; onCh
   const publishers = usePublishers()
   return (
     <Popover
+      title="All filters"
       align="end"
       className="w-140 max-w-[calc(100vw-2rem)]"
       trigger={
@@ -266,8 +268,8 @@ function AllFilters({ query, tags, onChange }: { query: Query; tags: Tag[]; onCh
         </Button>
       }
     >
-      <div className="flex max-h-[66vh] min-h-0 flex-col gap-5 overflow-y-auto p-5">
-        <div className="grid grid-cols-2 gap-5">
+      <div className="flex max-h-[66vh] min-h-0 flex-col gap-5 overflow-y-auto p-5 max-sm:max-h-none max-sm:pt-2">
+        <div className="grid grid-cols-2 gap-5 max-sm:grid-cols-1">
           <Group title="Made for">
             {DEMOGRAPHICS.map((entry) => (
               <Chip key={entry} selected={query.demographics.includes(entry)} onClick={() => onChange({ ...query, demographics: toggled(query.demographics, entry) })}>

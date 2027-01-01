@@ -2,6 +2,7 @@ import { Check, Trash2 } from 'lucide-react'
 import { PUBLISHERS } from '@shared/publishers'
 import { call } from '@/lib/api'
 import { confirm } from '@/lib/dialogs'
+import { isWeb } from '@/lib/platform'
 import { useIntegrations } from '@/lib/query'
 import { useSection } from '@/lib/settings'
 import { attempt, toast } from '@/lib/toast'
@@ -40,7 +41,7 @@ export function Privacy() {
   return (
     <>
       <Group title="While you read">
-        <ToggleRow section="privacy" name="privateMode" label="Private reading" hint="Nothing you read is remembered: no history, no progress, no statistics, no syncing and no Discord activity" keywords="incognito private mode" />
+        <ToggleRow section="privacy" name="privateMode" label="Private reading" hint={`Nothing you read is remembered: no history, no progress${isWeb ? ' and no statistics' : ', no statistics, no syncing and no Discord activity'}`} keywords="incognito private mode" />
         <ToggleRow section="privacy" name="saveHistory" label="Keep a reading history" disabled={privateMode} />
         <ToggleRow section="privacy" name="trackStatistics" label="Keep reading statistics" hint="Time, pages and streaks" disabled={privateMode} />
         <Row label="Clear history" keywords="delete erase">
@@ -48,13 +49,15 @@ export function Privacy() {
             Clear history
           </Button>
         </Row>
-        <Row label="Publishers’ websites" hint="Cookies and other data they stored while you read there. During private reading, nothing of theirs is kept." keywords="cookies clear manga plus million">
-          <Button size="sm" icon={Trash2} onClick={() => void clearSites()}>
-            Clear website data
-          </Button>
-        </Row>
+        {!isWeb && (
+          <Row label="Publishers’ websites" hint="Cookies and other data they stored while you read there. During private reading, nothing of theirs is kept." keywords="cookies clear manga plus million">
+            <Button size="sm" icon={Trash2} onClick={() => void clearSites()}>
+              Clear website data
+            </Button>
+          </Row>
+        )}
       </Group>
-      <Connections />
+      {isWeb ? <Kept /> : <Connections />}
     </>
   )
 }
@@ -76,18 +79,38 @@ function Connections() {
     connected.length ? `${connected.join(' and ')} receive${connected.length === 1 ? 's' : ''} the progress, ratings and categories you chose to send.` : 'No reading progress is sent anywhere.',
     discord ? 'Discord’s app on this computer is told what you are reading.' : 'Discord is told nothing.'
   ]
+  return <Facts title="What leaves this computer" lines={lines} />
+}
+
+/** What a website knows about the people who use it. */
+function Kept() {
   return (
-    <Group title="What leaves this computer" bare>
-      <Searchable text="internet connection tracking telemetry data offline account" className="rounded-card border border-line bg-surface p-5">
-        <ul className="flex flex-col gap-2.5">
-          {lines.map((line) => (
-            <li key={line} className="flex gap-3 text-sm leading-relaxed text-muted">
-              <Check size={16} className="mt-0.75 shrink-0 text-accent-text" />
-              {line}
-            </li>
-          ))}
-        </ul>
-      </Searchable>
-    </Group>
+    <Facts
+      title="What happens to your data"
+      lines={[
+        'Your library, history, statistics and settings are kept on this website’s server, in a file of your own. Nobody else who reads here can open it.',
+        'Whoever runs this website could look into the files on its server, as on any other website. Your password isn’t in there, only a fingerprint that it can be checked against.',
+        'Kuro doesn’t ask for your e-mail address, and there are no adverts and no trackers.',
+        'One cookie keeps you signed in. Your browser also remembers your colours, and the pages you read while there was no connection until they have been sent.',
+        'Covers and pages come from this website’s own server. The places they come from don’t find out who reads them.',
+        `${SITES} open in a tab of their own, where their own adverts, cookies and terms apply.`,
+        'MangaDex is told how well its volunteers’ servers deliver pages. Nothing about you is part of that.'
+      ]}
+    />
   )
 }
+
+const Facts = ({ title, lines }: { title: string; lines: string[] }) => (
+  <Group title={title} bare>
+    <Searchable text="internet connection tracking telemetry data offline account cookies" className="rounded-card border border-line bg-surface p-5">
+      <ul className="flex flex-col gap-2.5">
+        {lines.map((line) => (
+          <li key={line} className="flex gap-3 text-sm leading-relaxed text-muted">
+            <Check size={16} className="mt-0.75 shrink-0 text-accent-text" />
+            {line}
+          </li>
+        ))}
+      </ul>
+    </Searchable>
+  </Group>
+)

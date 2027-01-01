@@ -23,7 +23,6 @@ const ONLY_ASKING: ReadonlySet<ApiChannel> = new Set<ApiChannel>([
   'history.list',
   'import.resolve',
   'import.chapterNumbers',
-  'webmarks.list',
   'sources.list',
   'stats.report',
   'notifications.list',

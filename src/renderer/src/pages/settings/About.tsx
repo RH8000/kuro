@@ -1,15 +1,19 @@
 import { ExternalLink } from 'lucide-react'
+import { lazy, Suspense, type ComponentType } from 'react'
 import { APP_DEVELOPER, APP_NAME, APP_NAME_JA, APP_TAGLINE } from '@shared/app-info'
 import type { UpdateState } from '@shared/types'
 import { AppIcon } from '@/components/Logo'
 import { openWebsite } from '@/lib/actions'
 import { call } from '@/lib/api'
+import { isWeb } from '@/lib/platform'
 import { queryClient, useAppUpdate } from '@/lib/query'
 import { usePreferences } from '@/lib/settings'
 import { attempt } from '@/lib/toast'
 import { Button } from '@/ui/Button'
 import { ProgressBar } from '@/ui/Feedback'
 import { Group, Row, Searchable } from './parts'
+
+const ThisWebsite: ComponentType = __WEB__ ? lazy(() => import('@web/settings/ThisWebsite')) : () => null
 
 const SERVICES = [
   { name: 'MangaDex', text: 'Titles, covers and chapters, thanks to its volunteers and the scanlation groups credited in every chapter.', url: 'https://mangadex.org' },
@@ -41,23 +45,30 @@ export function About() {
         </div>
       </Searchable>
 
-      <Group title="Updates">
-        <Updates />
-      </Group>
-
-      <Group title="Where the manga comes from" description="Kuro is independent and not run by, or endorsed by, any of these services.">
-        {SERVICES.map(({ name, text, url }) => (
-          <Row key={name} label={name} hint={text} keywords="credit source">
-            <Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void openWebsite(url)}>
-              Visit
-            </Button>
-          </Row>
-        ))}
-      </Group>
+      {isWeb ? (
+        <Suspense fallback={null}>
+          <ThisWebsite />
+        </Suspense>
+      ) : (
+        <>
+          <Group title="Updates">
+            <Updates />
+          </Group>
+          <Group title="Where the manga comes from" description="Kuro is independent and not run by, or endorsed by, any of these services.">
+            {SERVICES.map(({ name, text, url }) => (
+              <Row key={name} label={name} hint={text} keywords="credit source">
+                <Button size="sm" variant="ghost" icon={ExternalLink} onClick={() => void openWebsite(url)}>
+                  Visit
+                </Button>
+              </Row>
+            ))}
+          </Group>
+        </>
+      )}
 
       <Group title="Built with">
         <Searchable text="licences licenses open source electron react fonts" className="px-5 py-4 text-[0.8125rem] leading-relaxed text-muted">
-          Electron, React, Tailwind CSS, Radix UI, Motion, Lucide, SQLite, sharp, PDFium and UnRAR, with the typefaces Geist and Inter.
+          {isWeb ? 'React, Tailwind CSS, Radix UI, Motion, Lucide, SQLite and sharp' : 'Electron, React, Tailwind CSS, Radix UI, Motion, Lucide, SQLite, sharp, PDFium and UnRAR'}, with the typefaces Geist and Inter.
           {isDevelopment ? (
             <p className="mt-2">Packaging collects their licences in THIRD-PARTY-LICENSES.txt.</p>
           ) : (

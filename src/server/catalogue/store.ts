@@ -352,7 +352,8 @@ export class Store {
     return { requests, failures, averageMs: answered > 0 ? Math.round((row?.total ?? 0) / answered) : null }
   }
 
-  counts(sourceId: string): { titles: number; looked: number; listed: number; readable: number; opened: number } {
+  /** How much there is of a source: `open` are titles with something to read, `readable` their chapters. */
+  counts(sourceId: string): { titles: number; looked: number; open: number; listed: number; readable: number; opened: number } {
     const row = this.sql.get<{ titles: number; looked: number; listed: number | null; readable: number | null }>(
       // Chapters on websites of publishers can't be opened here, so their list has to do.
       `SELECT COUNT(*) AS titles, COUNT(looked_at) AS looked, SUM(listed) AS listed,
@@ -361,7 +362,8 @@ export class Store {
       sourceId
     )!
     const opened = this.sql.value<number>('SELECT COUNT(*) FROM chapter_checks WHERE source_id = ? AND ok = 1', sourceId) ?? 0
-    return { titles: row.titles, looked: row.looked, listed: row.listed ?? 0, readable: row.readable ?? 0, opened }
+    const open = this.sql.value<number>('SELECT COUNT(DISTINCT edition_id) FROM providers WHERE source_id = ?', sourceId) ?? 0
+    return { titles: row.titles, looked: row.looked, open, listed: row.listed ?? 0, readable: row.readable ?? 0, opened }
   }
 
   // ─── Listings ─────────────────────────────────────────────────────────────

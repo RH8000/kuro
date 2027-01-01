@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState, type ComponentType } from 'react'
 import type { MangaDetails } from '@shared/types'
 import { MangaCard } from '@/components/MangaCard'
 import { Row } from '@/components/Row'
@@ -8,6 +8,9 @@ import { ErrorState, Skeleton } from '@/ui/Feedback'
 import { ChapterList } from './ChapterList'
 import { Header } from './Header'
 import { SideInfo } from './SideInfo'
+
+/** Where a title comes from, which is a question only where several sources are put together. */
+const Offers: ComponentType<{ manga: MangaDetails }> = __WEB__ ? lazy(() => import('@web/manga/Offers')) : () => null
 
 export default function Manga({ id }: { id: string }) {
   const { data: manga, error, refetch } = useManga(id)
@@ -24,18 +27,24 @@ function Details({ manga }: { manga: MangaDetails }) {
   return (
     <article className="pb-16">
       <Header manga={manga} chapters={chapters.data} />
-      <div className="mx-auto grid max-w-440 gap-x-12 gap-y-10 px-8 pt-8 min-[1160px]:has-[>aside:not(:empty)]:grid-cols-[minmax(0,1fr)_18.5rem]">
+      <div className="mx-auto grid max-w-440 gap-x-12 gap-y-10 px-gutter pt-8 max-sm:pt-7 min-[1160px]:has-[>aside:not(:empty)]:grid-cols-[minmax(0,1fr)_18.5rem]">
         <div className="min-w-0">
           <Description text={manga.description} />
-          <div className="-mt-3 mb-8 empty:hidden">
-            <WebsiteMenu text={manga.title} />
-          </div>
+          {__WEB__ ? (
+            <Suspense fallback={null}>
+              <Offers manga={manga} />
+            </Suspense>
+          ) : (
+            <div className="-mt-3 mb-8 empty:hidden">
+              <WebsiteMenu text={manga.title} />
+            </div>
+          )}
           <ChapterList manga={manga} query={chapters} />
         </div>
         <SideInfo manga={manga} />
       </div>
       {relatedCards.length > 0 && (
-        <div className="mx-auto mt-14 max-w-440 px-8">
+        <div className="mx-auto mt-14 max-w-440 px-gutter">
           <Row title="You might also like" ja="関連作品" subtitle="Related titles and series with similar genres">
             {relatedCards.map((card) => (
               <MangaCard key={card.id} manga={card} />
@@ -68,10 +77,10 @@ function Description({ text }: { text: string }) {
 }
 
 const MangaSkeleton = () => (
-  <div className="mx-auto max-w-440 px-8 pt-[calc(var(--k-topbar)+2.5rem)]">
-    <div className="flex gap-9">
-      <Skeleton className="h-88 w-58 shrink-0 rounded-card" />
-      <div className="flex-1 pt-16">
+  <div className="mx-auto max-w-440 px-gutter pt-[calc(var(--k-topbar)+2.5rem)] max-sm:pt-[calc(var(--k-topbar)+1rem)]">
+    <div className="flex gap-9 max-sm:flex-col max-sm:items-center">
+      <Skeleton className="h-88 w-58 shrink-0 rounded-card max-sm:h-60 max-sm:w-40" />
+      <div className="flex-1 pt-16 max-sm:w-full max-sm:pt-0">
         <Skeleton className="h-4 w-52" />
         <Skeleton className="mt-4 h-10 w-120 max-w-full" />
         <Skeleton className="mt-4 h-4 w-72" />

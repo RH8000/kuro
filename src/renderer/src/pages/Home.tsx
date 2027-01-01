@@ -12,6 +12,7 @@ import { WeekChart } from '@/components/charts'
 import { startReading } from '@/lib/actions'
 import { openDialog } from '@/lib/dialogs'
 import { navigation } from '@/lib/navigation'
+import { isWeb } from '@/lib/platform'
 import { queryClient, useFeatured, useHomeLibrary, useShelf, useStats } from '@/lib/query'
 import { useSection } from '@/lib/settings'
 import { Button } from '@/ui/Button'
@@ -34,7 +35,7 @@ export function Home() {
     <div className="pb-16">
       {showBanner && featured.isPending && <BannerSkeleton />}
       {hasBanner && featured.data && <Banner items={featured.data} />}
-      <div className="mx-auto flex max-w-440 flex-col gap-11 px-8 pt-3">
+      <div className="mx-auto flex max-w-440 flex-col gap-11 px-gutter pt-3 max-sm:gap-8">
         {!hasBanner && <div className="h-(--k-topbar)" />}
         {library?.libraryCount === 0 && !isReading && <Welcome />}
         {visible.map(({ id }) => (
@@ -107,11 +108,11 @@ function ContinueReading({ items }: { items: Card[] }) {
   return (
     <section>
       <SectionTitle title={LABELS.continueReading.label} ja={LABELS.continueReading.ja} />
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(20rem,1fr))] gap-3.5">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-3.5">
         {items.slice(0, 6).map((manga) => (
           <article
             key={manga.id}
-            onContextMenu={(event) => openMenu(event, () => mangaMenu(manga))}
+            onContextMenu={(event) => openMenu(event, () => mangaMenu(manga), manga.title)}
             className="group relative flex items-stretch gap-4 overflow-hidden rounded-card border border-line bg-surface p-3 transition-colors hover:border-line-strong hover:bg-card"
           >
             <button type="button" aria-label={manga.title} onClick={() => navigation.openManga(manga.id)} className="absolute inset-0 rounded-card -outline-offset-2" />
@@ -164,7 +165,7 @@ function ReadingStatistics() {
           Show all
         </Button>
       </SectionTitle>
-      <div className="grid gap-8 rounded-card border border-line bg-surface p-6 lg:grid-cols-[1fr_1.3fr]">
+      <div className="grid gap-8 rounded-card border border-line bg-surface p-6 max-sm:p-4.5 lg:grid-cols-[1fr_1.3fr]">
         <dl className="grid grid-cols-2 content-between gap-6">
           {figures.map(({ label, value }) => (
             <div key={label}>
@@ -208,7 +209,7 @@ function Welcome() {
         </>
       }
     >
-      Paste a MangaDex link, drop in comics you own, or find something new below.
+      {isWeb ? 'Find something new below, or paste the link of a series you know.' : 'Paste a MangaDex link, drop in comics you own, or find something new below.'}
     </EmptyState>
   )
 }

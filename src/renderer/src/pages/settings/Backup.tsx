@@ -1,4 +1,4 @@
-import { ArchiveRestore, DatabaseBackup, FileDown, FileUp, RotateCcw, Trash2 } from 'lucide-react'
+import { ArchiveRestore, DatabaseBackup, RotateCcw, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { formatBytes, formatRelative, plural } from '@shared/format'
 import type { BackupInfo } from '@shared/types'
@@ -8,6 +8,7 @@ import { queryClient, useBackups } from '@/lib/query'
 import { updateSettings, useSection } from '@/lib/settings'
 import { attempt, report } from '@/lib/toast'
 import { Button, IconButton } from '@/ui/Button'
+import { Exchange } from './Exchange'
 import { FolderRow, Group, Row, Searchable, SliderRow, ToggleRow } from './parts'
 
 const written = new Intl.DateTimeFormat('en', { dateStyle: 'medium', timeStyle: 'short' })
@@ -87,34 +88,7 @@ export function Backup() {
         </Row>
       </Group>
 
-      <Group title="Import and export" description="Readable files for moving things around or looking at them in other programs.">
-        <Row label="Library" hint="Series, progress, categories, collections, tags, ratings and notes. Importing adds to what is already here." keywords="json">
-          <Button size="sm" variant="ghost" icon={FileUp} onClick={() => void report(call('import.library'))}>
-            Import
-          </Button>
-          <Button size="sm" icon={FileDown} onClick={() => void report(call('export.library'))}>
-            Export
-          </Button>
-        </Row>
-        <Row label="Collections" keywords="json">
-          <Button size="sm" icon={FileDown} onClick={() => void report(call('export.collections', { id: null }))}>
-            Export
-          </Button>
-        </Row>
-        <Row label="Reading history" hint="As a spreadsheet or JSON" keywords="csv excel">
-          <Button size="sm" icon={FileDown} onClick={() => void report(call('export.history'))}>
-            Export
-          </Button>
-        </Row>
-        <Row label="Settings" hint="Preferences, shortcuts and custom themes" keywords="json">
-          <Button size="sm" variant="ghost" icon={FileUp} onClick={() => void report(call('settings.import'))}>
-            Import
-          </Button>
-          <Button size="sm" icon={FileDown} onClick={() => void report(call('settings.export'))}>
-            Export
-          </Button>
-        </Row>
-      </Group>
+      <Exchange />
       <p className="-mt-4 text-xs text-faint">{backups.length > 0 && `${plural(backups.length, 'backup')} using ${formatBytes(backups.reduce((sum, backup) => sum + backup.bytes, 0))}.`}</p>
     </>
   )
