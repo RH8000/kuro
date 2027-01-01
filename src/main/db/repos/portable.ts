@@ -26,6 +26,8 @@ export interface ExportedChapter {
   groups: string[]
   pageCount: number | null
   externalUrl: string | null
+  /** Missing in exports from before Kuro knew. */
+  unavailable?: boolean
   uploadedAt: number | null
   read: boolean
   readAt: number | null
@@ -136,6 +138,7 @@ export class PortableRepo {
             groups: parseJson<string[]>(chapter.groups, []),
             pageCount: chapter.page_count,
             externalUrl: chapter.external_url,
+            unavailable: chapter.unavailable === 1,
             uploadedAt: chapter.uploaded_at,
             read: chapter.read === 1,
             readAt: chapter.read_at,
@@ -249,9 +252,11 @@ export class PortableRepo {
   private importChapter(mangaId: string, chapter: ExportedChapter, position: number): void {
     this.sql.run(
       `INSERT INTO chapters (id, manga_id, source_key, number, volume, title, language, groups, page_count, external_url,
-         uploaded_at, position, added_at, path, inner_path, format, file_size, fingerprint, read, read_at, page, bookmarked)
+         uploaded_at, position, added_at, path, inner_path, format, file_size, fingerprint, read, read_at, page, bookmarked,
+         unavailable)
        VALUES (@id, @mangaId, @key, @number, @volume, @title, @language, @groups, @pageCount, @externalUrl, @uploadedAt,
-         @position, @addedAt, @path, @innerPath, @format, @size, @fingerprint, @read, @readAt, @page, @bookmarked)
+         @position, @addedAt, @path, @innerPath, @format, @size, @fingerprint, @read, @readAt, @page, @bookmarked,
+         @unavailable)
        ON CONFLICT (id) DO UPDATE SET read = MAX(read, excluded.read), read_at = COALESCE(read_at, excluded.read_at),
          page = MAX(page, excluded.page), bookmarked = MAX(bookmarked, excluded.bookmarked)`,
       {
@@ -277,7 +282,8 @@ export class PortableRepo {
         read: chapter.read ? 1 : 0,
         readAt: chapter.readAt,
         page: chapter.page,
-        bookmarked: chapter.bookmarked ? 1 : 0
+        bookmarked: chapter.bookmarked ? 1 : 0,
+        unavailable: chapter.unavailable ? 1 : 0
       }
     )
     for (const page of chapter.bookmarkedPages) {

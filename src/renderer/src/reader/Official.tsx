@@ -119,7 +119,7 @@ export function Official({ payload, session, hidden, onOpen, onLeave }: Official
     done()
     // Someone who reads One Piece from the start must not land a thousand chapters later by accident.
     if (next) setSkipping(true)
-    else toast.info(nextExternal ? `${chapterName(nextExternal)} isn’t free at the moment` : 'There is nothing after this yet')
+    else toast.info(nextExternal ? `${chapterName(nextExternal)} can’t be read at the moment` : 'There is nothing after this yet')
   }
   const goBack = () => {
     if (previous) goTo(previous)
@@ -282,7 +282,7 @@ export function Official({ payload, session, hidden, onOpen, onLeave }: Official
       <IconButton
         plainTooltip
         icon={ChevronRight}
-        label={next ? `On to ${chapterName(next)}` : nextExternal ? `${chapterName(nextExternal)} isn’t free at the moment` : 'There is nothing after this yet'}
+        label={next ? `On to ${chapterName(next)}` : nextExternal ? `${chapterName(nextExternal)} can’t be read at the moment` : 'There is nothing after this yet'}
         shortcut={next ? keys.next : undefined}
         disabled={!next}
         onClick={goOn}

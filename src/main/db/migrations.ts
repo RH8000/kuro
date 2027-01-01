@@ -263,6 +263,19 @@ export const MIGRATIONS: Migration[] = [
         WHERE name = 'settings' AND instr(value, '"Ctrl+P"') = 0
           AND CASE WHEN json_valid(value) THEN json_extract(value, '$.shortcuts.previousChapter') END = '["P"]';
     `
+  },
+  {
+    version: 3,
+    description: 'How much of a series can be read',
+    sql: /* sql */ `
+      ALTER TABLE chapters ADD COLUMN unavailable INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE manga ADD COLUMN availability TEXT;
+      ALTER TABLE manga ADD COLUMN missing_count INTEGER NOT NULL DEFAULT 0;
+
+      -- Chapters without pages were left out so far, so the next look at a series is due.
+      UPDATE manga SET chapters_checked_at = MAX(0, chapters_checked_at - 86400000)
+        WHERE source_id = 'mangadex' AND chapters_checked_at IS NOT NULL;
+    `
   }
 ]
 

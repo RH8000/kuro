@@ -3,6 +3,9 @@ import {
   BellRing,
   Check,
   CheckCheck,
+  CircleDashed,
+  CircleSlash,
+  CloudOff,
   Copy,
   Download,
   Ellipsis,
@@ -19,8 +22,8 @@ import {
   Undo2
 } from 'lucide-react'
 import { useState } from 'react'
-import { groupChapters, isReadable, pickVersion } from '@shared/chapters'
-import { plural } from '@shared/format'
+import { canOpen, groupChapters, isReadable, pickVersion } from '@shared/chapters'
+import { languageName, plural } from '@shared/format'
 import { sizedCover } from '@shared/ids'
 import { hasStarted, PUBLICATION_LABELS, STATUS_LABELS } from '@shared/library-query'
 import type { Chapter, MangaDetails } from '@shared/types'
@@ -44,6 +47,7 @@ export function Header({ manga, chapters }: { manga: MangaDetails; chapters: Cha
   const [refreshing, setRefreshing] = useState(false)
   const started = hasStarted(manga)
   const finished = manga.totalCount > 0 && manga.unreadCount === 0
+  const nothingToRead = manga.availability === 'metadata' || (chapters !== undefined && !chapters.some(canOpen))
   const romanised = manga.altTitles.find((entry) => entry.lang.endsWith('-ro'))?.title
   const facts = [
     manga.status === 'unknown' ? null : PUBLICATION_LABELS[manga.status],
@@ -117,8 +121,8 @@ export function Header({ manga, chapters }: { manga: MangaDetails; chapters: Cha
           </div>
 
           <div className="mt-6 flex flex-wrap items-center gap-2">
-            <Button variant="primary" size="lg" icon={Play} disabled={chapters?.length === 0} className="max-w-full" onClick={() => void startReading(manga)}>
-              <span className="truncate">{finished ? 'Read again' : started ? `Continue ${manga.continueLabel ?? ''}` : 'Start reading'}</span>
+            <Button variant="primary" size="lg" icon={nothingToRead ? CircleSlash : Play} disabled={nothingToRead} className="max-w-full" onClick={() => void startReading(manga)}>
+              <span className="truncate">{nothingToRead ? 'Not readable' : finished ? 'Read again' : started ? `Continue ${manga.continueLabel ?? ''}` : 'Start reading'}</span>
             </Button>
             {manga.inLibrary ? (
               <Button
@@ -165,6 +169,8 @@ export function Header({ manga, chapters }: { manga: MangaDetails; chapters: Cha
             <IconButton variant="glass" size="lg" icon={Ellipsis} label="More options" onClick={(event) => openMenu(event, () => moreItems(manga))} />
           </div>
 
+          <AvailabilityNote manga={manga} source={nameOf(manga.sourceId)} />
+
           {started && manga.totalCount > 0 && (
             <div className="mt-5 flex max-w-md items-center gap-3 text-[0.8125rem] text-muted tabular-nums">
               <ProgressBar value={manga.readCount / manga.totalCount} label="Chapters read" className="flex-1" tone={finished ? 'success' : 'accent'} />
@@ -184,6 +190,36 @@ export function Header({ manga, chapters }: { manga: MangaDetails; chapters: Cha
         )}
       </div>
     </header>
+  )
+}
+
+/** Says how much of a series can be read, unless that is all of it. */
+function AvailabilityNote({ manga, source }: { manga: MangaDetails; source: string }) {
+  const { availability, totalCount, missingCount, selectedLanguages } = manga
+  if (availability === null || availability === 'available') return null
+  const languages = selectedLanguages.map(languageName).join(' or ')
+  const [Icon, title, text] = {
+    metadata: [
+      CircleSlash,
+      'No chapter can be read at the moment',
+      missingCount > 0
+        ? `${source} lists ${plural(missingCount, 'chapter')}${languages && ` in ${languages}`}, but the pages are on no source Kuro may use. Kuro looks again from time to time.`
+        : `${source} knows the series but has no chapters${languages && ` in ${languages}`}.`
+    ] as const,
+    down: [CloudOff, `${source} doesn’t answer at the moment`, 'Chapters may not open until it is back. Kuro keeps trying.'] as const,
+    partial: [
+      CircleDashed,
+      `${totalCount.toLocaleString('en')} of ${plural(totalCount + missingCount, 'chapter')} can be read`,
+      `The other ${missingCount === 1 ? 'one is' : `${missingCount.toLocaleString('en')} are`} not free, or on no source Kuro may use.`
+    ] as const
+  }[availability]
+  return (
+    <p role="status" className="mt-5 flex max-w-2xl gap-2.5 text-[0.8125rem] leading-relaxed text-muted">
+      <Icon size={16} className={cn('mt-0.5 shrink-0', availability === 'partial' ? 'text-faint' : 'text-warning')} />
+      <span>
+        <span className="font-medium text-ink">{title}.</span> {text}
+      </span>
+    </p>
   )
 }
 

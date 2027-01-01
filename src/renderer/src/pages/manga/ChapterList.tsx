@@ -10,6 +10,7 @@ import {
   CheckCheck,
   ChevronDown,
   CircleAlert,
+  CircleSlash,
   CloudDownload,
   Download,
   ExternalLink,
@@ -22,12 +23,12 @@ import {
   Undo2
 } from 'lucide-react'
 import { useMemo, useRef, useState, type MouseEvent } from 'react'
-import { canOpen, chapterName, groupChapters, isClosed, isOfficial, isReadable, pickVersion, searchChapters, tidyNumber, type ChapterGroup } from '@shared/chapters'
+import { canOpen, chapterName, groupChapters, isClosed, isGone, isOfficial, isReadable, pickVersion, searchChapters, tidyNumber, type ChapterGroup } from '@shared/chapters'
 import { formatRelative, languageName, plural } from '@shared/format'
 import { publisherOf } from '@shared/publishers'
 import type { Chapter, MangaDetails } from '@shared/types'
 import { SelectionBar } from '@/components/SelectionBar'
-import { download, openWebsite } from '@/lib/actions'
+import { download, openWebsite, sayUnavailable } from '@/lib/actions'
 import { call } from '@/lib/api'
 import { cn } from '@/lib/cn'
 import { navigation, usePageState } from '@/lib/navigation'
@@ -46,7 +47,7 @@ import { Tooltip } from '@/ui/Tooltip'
 type Filter = 'free' | 'all' | 'unread' | 'downloaded' | 'bookmarked'
 
 const FILTERS: { value: Filter; label: string }[] = [
-  { value: 'free', label: 'Free' },
+  { value: 'free', label: 'Readable' },
   { value: 'all', label: 'All' },
   { value: 'unread', label: 'Unread' },
   { value: 'downloaded', label: 'Saved' },
@@ -98,6 +99,7 @@ export function ChapterList({ manga, query }: { manga: MangaDetails; query: UseQ
 
   const groups = useMemo(() => groupChapters(chapters ?? [], manga.volumeOrder), [chapters, manga.volumeOrder])
   const closed = useMemo(() => groups.filter(isClosed).length, [groups])
+  const gone = useMemo(() => groups.filter(isGone).length, [groups])
   // Hundreds of chapters that can't be read would bury the ones that can.
   const usual: Filter = closed > 0 ? 'free' : 'all'
   const filter = chosen === null || (chosen === 'free' && closed === 0) ? usual : chosen
@@ -146,7 +148,7 @@ export function ChapterList({ manga, query }: { manga: MangaDetails; query: UseQ
         />
         <IconButton icon={ListChecks} label="Select chapters" active={selected !== null} onClick={() => setSelected(selected ? null : new Set())} />
       </header>
-      {filter === 'free' && !text && <NotFree count={closed} all={closed === groups.length} onShow={() => setFilter('all')} />}
+      {filter === 'free' && !text && <Unreadable count={closed} free={gone === 0} all={closed === groups.length} onShow={() => setFilter('all')} />}
 
       {query.isError && !chapters ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} className="py-12" />
@@ -186,14 +188,20 @@ export function ChapterList({ manga, query }: { manga: MangaDetails; query: UseQ
   )
 }
 
-/** Says that there is more than the list shows, for series whose publisher only gives some chapters away. */
-function NotFree({ count, all, onShow }: { count: number; all: boolean; onShow: () => void }) {
+/**
+ * Says that there is more than the list shows: chapters that their publisher doesn't give away, in which
+ * case they are only not `free`, or ones whose pages no source has.
+ */
+function Unreadable({ count, free, all, onShow }: { count: number; free: boolean; all: boolean; onShow: () => void }) {
   const one = count === 1
-  const what = all ? (one ? 'The only chapter isn’t' : `None of the ${count.toLocaleString('en')} chapters is`) : `${plural(count, 'more chapter')} ${one ? 'isn’t' : 'aren’t'}`
+  const who = !all ? plural(count, 'more chapter') : one ? 'The only chapter' : `None of the ${count.toLocaleString('en')} chapters`
+  const nobody = all && !one
+  const how = free ? (nobody ? 'is free' : one ? 'isn’t free' : 'aren’t free') : nobody ? 'can be read' : 'can’t be read'
+  const Icon = free ? Lock : CircleSlash
   return (
     <p className="mb-3 flex items-center gap-2 text-[0.8125rem] text-muted">
-      <Lock size={14} className="shrink-0 text-faint" />
-      {what} free at the moment.
+      <Icon size={14} className="shrink-0 text-faint" />
+      {who} {how} at the moment.
       <button type="button" onClick={onShow} className="font-medium text-accent-text hover:underline">
         Show {one ? 'it' : 'them'}
       </button>
@@ -282,6 +290,7 @@ function ChapterRow({ row, manga, showLanguage, selection, onToggleSelect, expan
   const { access } = chapter
   const site = publisherOf(chapter.externalUrl)?.name
   const started = !read && isStarted(chapter)
+  const gone = isGone({ versions: [chapter] })
   const selecting = selection !== null
   const versions = isVersion ? 1 : row.group.versions.length
   const saved = isVersion ? chapter : (row.group.versions.find((version) => version.download) ?? chapter)
@@ -299,6 +308,7 @@ function ChapterRow({ row, manga, showLanguage, selection, onToggleSelect, expan
 
   const open = (event: MouseEvent) => {
     if (selecting) onToggleSelect(event, chapter)
+    else if (gone) sayUnavailable(chapter)
     else if (access === 'browser') void openWebsite(chapter.externalUrl)
     else navigation.read(chapter.id)
   }
@@ -309,7 +319,7 @@ function ChapterRow({ row, manga, showLanguage, selection, onToggleSelect, expan
       onContextMenu={(event) => openMenu(event, () => chapterMenu(manga, chapter, isVersion ? undefined : onStartSelection))}
       className={cn('group relative flex h-full items-center gap-3.5 rounded-xl px-3 transition-colors hover:bg-ink/5', isVersion && 'ml-9', selection && 'bg-accent/12 hover:bg-accent/16')}
     >
-      <button type="button" onClick={open} aria-label={access === 'browser' ? `Open on the publisher’s website: ${name}` : access === 'closed' ? `${name}, not free at the moment` : `Read ${name}`} className="absolute inset-0 rounded-xl -outline-offset-2" />
+      <button type="button" onClick={open} aria-label={gone ? `${name}, can’t be read at the moment` : access === 'browser' ? `Open on the publisher’s website: ${name}` : access === 'closed' ? `${name}, not free at the moment` : `Read ${name}`} className="absolute inset-0 rounded-xl -outline-offset-2" />
       {selecting ? (
         <span className="pointer-events-none relative">
           <Checkbox checked={selection} onChange={() => undefined} label={`Select ${chapterName(chapter)}`} />
@@ -325,7 +335,7 @@ function ChapterRow({ row, manga, showLanguage, selection, onToggleSelect, expan
       )}
 
       <div className="pointer-events-none relative min-w-0 flex-1">
-        <p className={cn('flex items-baseline gap-2 truncate', isVersion ? 'text-[0.8125rem]' : 'text-sm', read || access === 'closed' ? 'text-muted' : 'text-ink')}>
+        <p className={cn('flex items-baseline gap-2 truncate', isVersion ? 'text-[0.8125rem]' : 'text-sm', read || gone || access === 'closed' ? 'text-muted' : 'text-ink')}>
           {!isVersion && (
             <>
               <span className="shrink-0 font-medium tabular-nums">{chapterName(chapter)}</span>
@@ -349,6 +359,10 @@ function ChapterRow({ row, manga, showLanguage, selection, onToggleSelect, expan
         ) : access === 'site' ? (
           <Tooltip label={`Opens on ${site}, inside Kuro`}>
             <Globe size={15} className="mr-2 text-faint" />
+          </Tooltip>
+        ) : gone ? (
+          <Tooltip label="Listed, but its pages aren’t available">
+            <CircleSlash size={15} className="mr-2 text-faint" />
           </Tooltip>
         ) : access === 'closed' ? (
           <Tooltip label={`Not free on ${site} at the moment`}>
@@ -419,13 +433,17 @@ async function setRead(mangaId: string, chapters: Chapter[], read: boolean): Pro
 function chapterMenu(manga: MangaDetails, chapter: Chapter, onStartSelection?: (chapter: Chapter) => void): MenuItem[] {
   const read = { label: 'Read', icon: BookOpen, onSelect: () => navigation.read(chapter.id) }
   const inBrowser = { label: 'Open in your browser', icon: ExternalLink, onSelect: () => void openWebsite(chapter.externalUrl) }
+  const opening: MenuItem[] = isReadable(chapter)
+    ? [read]
+    : {
+        pages: [read],
+        site: [read, inBrowser],
+        closed: [{ ...read, label: 'Open the website', icon: Globe }, inBrowser],
+        browser: [{ ...inBrowser, label: 'Open on the publisher’s website' }],
+        gone: [{ ...read, icon: CircleSlash, label: 'Can’t be read at the moment', disabled: true }]
+      }[chapter.access]
   return [
-    ...{
-      pages: [read],
-      site: [read, inBrowser],
-      closed: [{ ...read, label: 'Open the website', icon: Globe }, inBrowser],
-      browser: [{ ...inBrowser, label: 'Open on the publisher’s website' }]
-    }[chapter.access],
+    ...opening,
     { type: 'separator' },
     { label: chapter.read ? 'Mark as unread' : 'Mark as read', icon: chapter.read ? Undo2 : Check, onSelect: () => void setRead(manga.id, [chapter], !chapter.read) },
     { label: 'Mark everything up to here as read', icon: CheckCheck, onSelect: () => void attempt(call('chapters.setReadUpTo', { mangaId: manga.id, chapterId: chapter.id })) },

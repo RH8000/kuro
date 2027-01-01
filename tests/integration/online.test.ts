@@ -164,6 +164,51 @@ describe('importing from an address', () => {
     expect(await kernel.db.manga.row(idOf('Hidden'))).toBeUndefined()
   })
 
+  it('tells a title that only exists on paper from one that can be read', async () => {
+    const taken = (name: string, number: string) => mockChapter(name, number, { unavailable: true })
+    const { kernel, mangadex } = await start([
+      mockManga('Painted', { chapters: [taken('Painted', '1'), taken('Painted', '2')] }),
+      mockManga('Half', { chapters: [mockChapter('Half', '1'), taken('Half', '2'), mockChapter('Half', '3')] }),
+      mockManga('Whole')
+    ])
+    // MangaDex lists English chapters for all three, and none of them has been looked at yet.
+    const query = { includedTags: [], excludedTags: [], tagMode: 'AND' as const, status: [], demographics: [], year: null, originalLanguages: [], onlyReadable: true, sort: 'popular' as const, offset: 0, limit: 10 }
+    expect((await kernel.catalogue.search(query)).items.map((card) => card.availability)).toEqual([null, null, null])
+
+    const painted = await kernel.catalogue.open(idOf('Painted'))
+    expect(painted).toMatchObject({ availability: 'metadata', totalCount: 0, missingCount: 2, continueChapterId: null })
+    expect((await kernel.catalogue.chapters(painted.id)).map((chapter) => [chapter.number, chapter.access])).toEqual([['1', 'gone'], ['2', 'gone']])
+    await expect(kernel.reader.open(chapterId('Painted', '1'))).rejects.toMatchObject({ code: 'unavailable', message: expect.stringContaining('doesn’t have its pages') })
+    expect(await kernel.downloads.add([chapterId('Painted', '1')])).toMatchObject({ added: 0, skipped: 1, message: expect.stringContaining('can’t be read') })
+
+    expect(await kernel.catalogue.open(idOf('Half'))).toMatchObject({ availability: 'partial', totalCount: 2, missingCount: 1, unreadCount: 2 })
+    expect(await kernel.catalogue.open(idOf('Whole'))).toMatchObject({ availability: 'available', totalCount: 5, missingCount: 0 })
+    // From now on the cards say so, too.
+    const cards = (await kernel.catalogue.search(query)).items
+    expect(cards.map((card) => [card.title, card.availability, card.totalCount])).toEqual([['Painted', 'metadata', 0], ['Half', 'partial', 2], ['Whole', 'available', 5]])
+
+    // The pages come back: that is news, and can be read at once.
+    await kernel.db.manga.add(painted.id, 'reading')
+    mangadex.library[0] = mockManga('Painted', { latest: uuid('back'), chapters: [mockChapter('Painted', '1'), taken('Painted', '2')] })
+    expect(await kernel.updates.check([painted.id])).toMatchObject({ chapters: 1 })
+    expect(await kernel.db.manga.details(painted.id)).toMatchObject({ availability: 'partial', totalCount: 1, missingCount: 1 })
+    expect((await kernel.reader.open(chapterId('Painted', '1'))).pages).toHaveLength(4)
+  })
+
+  it('says when a source is down instead of losing what could be read', async () => {
+    const { kernel, mangadex } = await start()
+    const id = idOf('Quiet Harbour')
+    expect(await kernel.catalogue.open(id)).toMatchObject({ availability: 'available' })
+    mangadex.intercept = (path) => (path.endsWith('/feed') ? { status: 503, body: 'maintenance' } : null)
+    await expect(kernel.catalogue.refresh(id)).rejects.toMatchObject({ code: 'unavailable' })
+    expect(await kernel.db.manga.details(id)).toMatchObject({ availability: 'down', totalCount: 5 })
+    // Reading on from the cache doesn't change that, but the next good answer does.
+    await kernel.db.manga.recount([id])
+    expect(await kernel.db.manga.details(id)).toMatchObject({ availability: 'down' })
+    mangadex.intercept = null
+    expect(await kernel.catalogue.refresh(id)).toMatchObject({ availability: 'available', totalCount: 5 })
+  })
+
   it('points out titles that are already there', async () => {
     const { kernel, mangadex } = await start()
     await importOne(kernel)

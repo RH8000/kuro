@@ -12,6 +12,8 @@ import type { SourceRegistry } from '../sources/registry'
 import type { SettingsService } from './settings'
 
 const HOUR = 3_600_000
+/** The source is at fault, and neither the connection nor the series. */
+const isOutage = (error: unknown): boolean => error instanceof AppError && (error.code === 'unavailable' || error.code === 'blocked')
 /** Opening a series this long after its last check quietly looks for new chapters. */
 const STALE_AFTER = 2 * HOUR
 
@@ -52,9 +54,11 @@ export class CatalogueService {
         inLibrary: false,
         favourite: false,
         libraryStatus: null,
-        totalCount: 0,
+        availability: item.coverage?.state ?? null,
+        totalCount: item.coverage?.readable ?? 0,
+        missingCount: item.coverage?.missing ?? 0,
         readCount: 0,
-        unreadCount: 0,
+        unreadCount: item.coverage?.readable ?? 0,
         continueChapterId: null,
         continueLabel: null,
         continueProgress: 0,
@@ -223,11 +227,17 @@ export class CatalogueService {
       return { added: [], grown: [] }
     }
     const adapter = this.sources.get(sourceId)
-    const chapters = await adapter.getChapters(key, wanted)
+    const chapters = await adapter.getChapters(key, wanted).catch(async (error: unknown) => {
+      if (isOutage(error)) {
+        await this.db.manga.setDown(id)
+        this.events.changed(['manga', 'library'], [id])
+      }
+      throw error
+    })
     const row = await this.db.manga.row(id)
     const growing = chapters.map((chapter) => chapter.key).filter((chapterKey) => adapter.grows?.(chapterKey))
     const news = await this.db.chapters.sync(id, sourceId, wanted, chapters, growing)
-    await this.db.manga.recount([id])
+    await this.db.manga.recount([id], true)
     await this.db.manga.setChecked(id, row?.latest_key ?? null)
     return news
   }

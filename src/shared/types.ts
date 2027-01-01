@@ -25,6 +25,28 @@ export interface ExternalIds {
   mal?: number
 }
 
+/**
+ * How much of a series can be read. Worked out from its chapters one by one, because sources go on
+ * listing titles long after the last chapter of them is gone.
+ */
+export type Availability =
+  /** Every chapter that is known of. */
+  | 'available'
+  /** Some of them. */
+  | 'partial'
+  /** Some of them could be read, but where they are doesn't answer at the moment. */
+  | 'down'
+  /** None. There is only a description. */
+  | 'metadata'
+
+export interface Coverage {
+  state: Availability
+  /** Chapters that can be read. */
+  readable: number
+  /** Chapters that are known of but can't be read. */
+  missing: number
+}
+
 // ─── Source adapters ────────────────────────────────────────────────────────
 
 /** A series exactly as a source describes it, before any library state is attached. */
@@ -56,6 +78,8 @@ export interface SourceManga {
   volumeOrder: boolean
   /** Hint for the reader's default layout. */
   longStrip: boolean
+  /** Set by sources that have looked at the chapters already. */
+  coverage?: Coverage | null
 }
 
 export interface SourceChapter {
@@ -69,6 +93,8 @@ export interface SourceChapter {
   /** Set when the chapter can only be read on another website. */
   externalUrl: string | null
   uploadedAt: number | null
+  /** The source knows of the chapter, but doesn't have its pages. */
+  unavailable?: boolean
 }
 
 export type SourceType = 'mangadex' | 'peppercarrot' | 'gaia' | 'ndl' | 'opds' | 'web' | 'local'
@@ -192,7 +218,12 @@ export interface MangaCard {
   inLibrary: boolean
   favourite: boolean
   libraryStatus: LibraryStatus | null
+  /** Null for as long as nobody has looked at the chapters. */
+  availability: Availability | null
+  /** Chapters that can be read. */
   totalCount: number
+  /** Chapters that are known of but can't be read. */
+  missingCount: number
   readCount: number
   unreadCount: number
   continueChapterId: string | null
@@ -282,6 +313,8 @@ export type ChapterAccess =
   | 'closed'
   /** Only on a website that opens in the browser. */
   | 'browser'
+  /** Nowhere. Its source lists it, but doesn't have its pages. */
+  | 'gone'
 
 export interface Chapter {
   id: string

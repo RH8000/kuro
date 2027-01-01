@@ -1,5 +1,6 @@
 import { BookmarkCheck, BookOpen, CircleCheck, CirclePause, CircleX, type LucideIcon } from 'lucide-react'
-import type { Demographic, LibraryStatus } from '@shared/types'
+import { plural } from '@shared/format'
+import type { Demographic, LibraryStatus, MangaCard } from '@shared/types'
 
 export const STATUS_ICONS: Record<LibraryStatus, LucideIcon> = {
   reading: BookOpen,
@@ -14,6 +15,14 @@ export const DEMOGRAPHIC_LABELS: Record<Demographic, string> = {
   shoujo: 'Shoujo',
   seinen: 'Seinen',
   josei: 'Josei'
+}
+
+/** Says that a series can't be read, or only in part. Null where there is nothing to say. */
+export function availabilityLabel({ availability, totalCount, missingCount }: Pick<MangaCard, 'availability' | 'totalCount' | 'missingCount'>): string | null {
+  if (availability === 'metadata') return 'Not readable'
+  if (availability === 'down') return 'Down at the moment'
+  if (availability === 'partial') return `${totalCount.toLocaleString('en')} of ${plural(totalCount + missingCount, 'chapter')}`
+  return null
 }
 
 /** What going on with the next free chapter leaves out. */

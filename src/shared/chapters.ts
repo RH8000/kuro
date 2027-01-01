@@ -3,9 +3,11 @@
  * translations of the same chapter, so most of the app works with groups of versions.
  */
 
-import type { Chapter } from './types'
+import type { Chapter, Coverage } from './types'
 
-type ChapterLike = Pick<Chapter, 'id' | 'number' | 'volume' | 'title' | 'groups' | 'access' | 'uploadedAt' | 'position'>
+type ChapterLike = Pick<Chapter, 'id' | 'number' | 'volume' | 'title' | 'groups' | 'access' | 'uploadedAt' | 'position'> & Saved
+/** A chapter that has been downloaded stays readable, whatever becomes of it at its source. */
+type Saved = { download?: Chapter['download'] }
 
 export interface ChapterGroup<T extends ChapterLike = Chapter> {
   key: string
@@ -83,23 +85,28 @@ export function searchChapters<T extends ChapterLike>(groups: readonly ChapterGr
 }
 
 /** Kuro has the pages of a chapter, so it can be downloaded and shown in Kuro's own reader. */
-export const isReadable = ({ access }: Pick<Chapter, 'access'>): boolean => access === 'pages'
+export const isReadable = ({ access, download }: Pick<Chapter, 'access'> & Saved): boolean => access === 'pages' || download === 'completed'
 
 /** A chapter can be read inside Kuro at the moment: in its own reader, or on the publisher's website. */
-export const canOpen = ({ access }: Pick<Chapter, 'access'>): boolean => access === 'pages' || access === 'site'
+export const canOpen = (chapter: Pick<Chapter, 'access'> & Saved): boolean => isReadable(chapter) || chapter.access === 'site'
 
 /** A chapter belongs to a publisher whose website Kuro shows, whether or not it is free there now. */
 export const isOfficial = ({ access }: Pick<Chapter, 'access'>): boolean => access === 'site' || access === 'closed'
 
-/** Its publisher doesn't give a chapter away at the moment, and nobody else has it. */
-export const isClosed = ({ versions }: { versions: readonly Pick<Chapter, 'access'>[] }): boolean => versions.every(({ access }) => access === 'closed')
+/** Nobody lets a chapter be read at the moment: its publisher has closed it, or its source doesn't have the pages. */
+export const isClosed = ({ versions }: { versions: readonly (Pick<Chapter, 'access'> & Saved)[] }): boolean =>
+  versions.every((chapter) => !canOpen(chapter) && (chapter.access === 'closed' || chapter.access === 'gone'))
+
+/** The same, and not because a publisher has closed it. */
+export const isGone = (group: { versions: readonly (Pick<Chapter, 'access'> & Saved)[] }): boolean =>
+  isClosed(group) && group.versions.every(({ access }) => access === 'gone')
 
 /**
  * Chooses which version of a chapter to open: one that is already downloaded, then one from the
  * same scanlation group or publisher as the chapter being read, then one for Kuro's own reader,
  * then the most recent upload.
  */
-export function pickVersion<T extends ChapterLike & { download?: Chapter['download'] }>(
+export function pickVersion<T extends ChapterLike>(
   versions: readonly T[],
   preferredGroups: readonly string[] = []
 ): T | null {
@@ -158,16 +165,40 @@ export interface ProgressSummary {
   read: number
   unread: number
   continueWith: Chapter | null
-  /** Chapters that going on with it would leave out, because their publisher doesn't give them away. */
+  /** Chapters that going on with it would leave out, because nobody lets them be read. */
   skipped: number
+}
+
+/** Numbers from here on are more likely to be years and dates. */
+const LAST_NUMBER = 1900
+
+/** Whole chapters that no number in a list accounts for, from the first one on. */
+function unlisted(groups: readonly ChapterGroup<ChapterLike>[]): number {
+  const numbers = new Set(groups.map(({ number }) => numeric(number)).filter((number) => number !== null).map(Math.floor))
+  const last = Math.max(0, ...numbers)
+  if (last >= LAST_NUMBER) return 0
+  let count = 0
+  for (let number = 1; number < last; number++) if (!numbers.has(number)) count++
+  return count
+}
+
+/**
+ * How much of a series can be read, going by all that is known of its chapters. Extra translations
+ * don't count, and neither do websites that Kuro can't show, because nobody has looked there.
+ */
+export function coverageOf(chapters: readonly ChapterLike[], volumeOrder = false): Coverage {
+  const groups = groupChapters(chapters, volumeOrder)
+  const readable = groups.filter(({ versions }) => versions.some(canOpen)).length
+  const missing = groups.length - readable + (volumeOrder ? 0 : unlisted(groups))
+  return { state: readable === 0 ? 'metadata' : missing > 0 ? 'partial' : 'available', readable, missing }
 }
 
 /**
  * Counts by chapter rather than by upload, so extra translations don't inflate the totals. A chapter
- * that was read while its publisher gave it away goes on counting after it has been closed.
+ * that was read while it could be goes on counting after it has been closed or is gone.
  */
 export function summariseProgress(chapters: readonly Chapter[], volumeOrder = false): ProgressSummary {
-  const groups = groupChapters(chapters.filter((chapter) => canOpen(chapter) || (chapter.access === 'closed' && chapter.read)), volumeOrder)
+  const groups = groupChapters(chapters.filter((chapter) => canOpen(chapter) || (isClosed({ versions: [chapter] }) && chapter.read)), volumeOrder)
   const isRead = (group: ChapterGroup) => group.versions.some((chapter) => chapter.read)
   const read = groups.filter(isRead).length
 
@@ -193,7 +224,7 @@ export function summariseProgress(chapters: readonly Chapter[], volumeOrder = fa
 
 /** Sources may not list every chapter that is closed, so the numbers on both sides count as well. */
 function closedBetween(chapters: readonly Chapter[], from: ChapterGroup, to: ChapterGroup, volumeOrder: boolean): number {
-  if (!chapters.some(({ access }) => access === 'closed')) return 0
+  if (!chapters.some((chapter) => isClosed({ versions: [chapter] }))) return 0
   const groups = groupChapters(chapters, volumeOrder)
   const at = ({ key }: ChapterGroup) => groups.findIndex((group) => group.key === key)
   const closed = groups.slice(at(from) + 1, at(to)).filter(isClosed).length

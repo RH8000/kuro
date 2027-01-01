@@ -143,6 +143,13 @@ function NothingNext({ payload, external, active }: { payload: ReaderPayload; ex
   const { data: details } = useManga(payload.manga.id)
   const over = details?.status === 'completed' || details?.status === 'cancelled'
 
+  if (external?.access === 'gone') {
+    return (
+      <Message title={`${chapterName(external)} can’t be read at the moment`} text="It is listed, but no source Kuro may use has its pages. Kuro looks again from time to time.">
+        <span />
+      </Message>
+    )
+  }
   if (external?.access === 'closed') {
     return (
       <Message

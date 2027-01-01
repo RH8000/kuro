@@ -1,10 +1,11 @@
-import { Check, Ellipsis, Heart, Play, Plus } from 'lucide-react'
+import { Check, CircleSlash, CloudOff, Ellipsis, Heart, Play, Plus } from 'lucide-react'
 import { memo, type MouseEvent } from 'react'
 import { plural } from '@shared/format'
 import { hasStarted } from '@shared/library-query'
 import type { MangaCard as Card } from '@shared/types'
 import { addToLibrary, startReading, toggleFavourite } from '@/lib/actions'
 import { cn } from '@/lib/cn'
+import { availabilityLabel } from '@/lib/labels'
 import { navigation } from '@/lib/navigation'
 import { useSection } from '@/lib/settings'
 import { openMenu } from '@/ui/Menu'
@@ -27,6 +28,8 @@ export const MangaCard = memo(function MangaCard({ manga, note, selection, onSta
   const started = hasStarted(manga)
   const progress = manga.totalCount ? (manga.readCount + manga.continueProgress) / manga.totalCount : 0
   const selecting = selection?.active ?? false
+  /** Nothing opens at the moment, which someone should know before they click. */
+  const unreadable = manga.availability === 'metadata' || manga.availability === 'down'
   const open = (event: MouseEvent) => {
     if (selecting) selection!.toggle(event)
     else if (event.ctrlKey && onStartSelection) onStartSelection()
@@ -46,7 +49,7 @@ export const MangaCard = memo(function MangaCard({ manga, note, selection, onSta
           selection?.selected && 'ring-2 ring-accent'
         )}
       >
-        <Cover src={manga.cover} title={manga.title} className={cn('size-full transition-opacity', selecting && !selection?.selected && 'opacity-60')} />
+        <Cover src={manga.cover} title={manga.title} className={cn('size-full transition-opacity', unreadable && 'opacity-45 grayscale-60', selecting && !selection?.selected && 'opacity-60')} />
         <button
           type="button"
           aria-label={selecting ? `Select ${manga.title}` : manga.title}
@@ -83,6 +86,13 @@ export const MangaCard = memo(function MangaCard({ manga, note, selection, onSta
           )}
         </div>
 
+        {unreadable && (
+          <p className="pointer-events-none absolute inset-x-2 bottom-2 flex h-7 items-center justify-center gap-1.5 rounded-md bg-black/70 px-1.5 text-xs font-medium text-white/90 transition-opacity group-focus-within/card:opacity-0 group-hover/card:opacity-0">
+            {manga.availability === 'down' ? <CloudOff size={13} className="shrink-0 @max-[8rem]/card:hidden" /> : <CircleSlash size={13} className="shrink-0 @max-[8rem]/card:hidden" />}
+            <span className="truncate">{availabilityLabel(manga)}</span>
+          </p>
+        )}
+
         {!selecting && (
           <div className="pointer-events-none absolute inset-0 flex flex-col justify-between p-2 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 *:pointer-events-auto">
             <div className="flex justify-between self-stretch">
@@ -99,7 +109,7 @@ export const MangaCard = memo(function MangaCard({ manga, note, selection, onSta
                 <Ellipsis size={17} />
               </button>
             </div>
-            {manga.inLibrary || started ? (
+            {(manga.inLibrary || started) && manga.availability !== 'metadata' ? (
               <button
                 type="button"
                 onClick={() => void startReading(manga)}
@@ -109,6 +119,8 @@ export const MangaCard = memo(function MangaCard({ manga, note, selection, onSta
                 {started ? 'Continue' : 'Start'}
                 {manga.continueLabel && <span className="truncate opacity-75 @max-[9rem]/card:sr-only">{manga.continueLabel.replace(/^Ch\. /, '')}</span>}
               </button>
+            ) : manga.inLibrary ? (
+              <span />
             ) : (
               <button
                 type="button"
@@ -140,6 +152,7 @@ export const MangaCard = memo(function MangaCard({ manga, note, selection, onSta
 })
 
 function cardNote(manga: Card): string {
+  if (manga.availability === 'metadata') return 'No chapter can be read'
   if (manga.inLibrary && manga.totalCount > 0) {
     if (manga.unreadCount === 0) return 'All read'
     if (manga.continueLabel && hasStarted(manga)) return `Next: ${manga.continueLabel}`

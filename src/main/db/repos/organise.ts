@@ -168,7 +168,7 @@ export class DownloadsRepo {
         (id, index) =>
           this.sql.run(
             `INSERT INTO downloads (chapter_id, manga_id, status, added_at)
-             SELECT id, manga_id, 'queued', ? FROM chapters WHERE id = ? AND external_url IS NULL AND path IS NULL
+             SELECT id, manga_id, 'queued', ? FROM chapters WHERE id = ? AND access = 'pages' AND path IS NULL
              ON CONFLICT (chapter_id) DO UPDATE SET status = 'queued', error = NULL WHERE status = 'failed'`,
             now + index,
             id

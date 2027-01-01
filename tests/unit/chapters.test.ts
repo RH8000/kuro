@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
+  canOpen,
   chapterLabel,
   compareChapters,
+  coverageOf,
   findNeighbours,
   groupChapters,
+  isClosed,
+  isGone,
   searchChapters,
   pickVersion,
   summariseProgress
@@ -213,6 +217,55 @@ describe('progress', () => {
 
   it('has nothing to continue once everything is read', () => {
     expect(summariseProgress([chapter('1', { read: true, readAt: 1 })]).continueWith).toBeNull()
+  })
+})
+
+describe('how much of a series can be read', () => {
+  const gone = (number: string, overrides: Parameters<typeof chapter>[1] = {}) => chapter(number, { id: `gone-${number}`, access: 'gone', ...overrides })
+
+  it('tells complete, partly readable and unreadable series apart', () => {
+    expect(coverageOf([chapter('1'), chapter('2'), chapter('2.5'), chapter('3')])).toEqual({ state: 'available', readable: 4, missing: 0 })
+    expect(coverageOf([chapter('1'), gone('2'), chapter('3')])).toEqual({ state: 'partial', readable: 2, missing: 1 })
+    // Jujutsu Kaisen (Fan Colored): two chapters in the list, and neither of them has pages.
+    expect(coverageOf([gone('1'), gone('2')])).toEqual({ state: 'metadata', readable: 0, missing: 2 })
+    expect(coverageOf([])).toEqual({ state: 'metadata', readable: 0, missing: 0 })
+  })
+
+  it('counts a chapter once, and as readable if anyone has it', () => {
+    expect(coverageOf([gone('1'), chapter('1', { id: 'other', groups: ['B'] })])).toEqual({ state: 'available', readable: 1, missing: 0 })
+    expect(coverageOf([gone('1'), gone('1', { id: 'twice' }), chapter('2')])).toEqual({ state: 'partial', readable: 1, missing: 1 })
+  })
+
+  it('notices chapters that nobody even lists', () => {
+    expect(coverageOf([chapter('4'), chapter('5')])).toMatchObject({ state: 'partial', missing: 3 })
+    expect(coverageOf([chapter('1.1', { id: 'a' }), chapter('1.2', { id: 'b' }), chapter('2')])).toMatchObject({ state: 'available' })
+    expect(coverageOf([chapter(null), chapter('0'), chapter('1')])).toMatchObject({ state: 'available' })
+    // Numbers that start again with each volume, and years, don't say what is missing.
+    expect(coverageOf([chapter('1', { volume: '1' }), chapter('7', { volume: '2' })], true)).toMatchObject({ state: 'available' })
+    expect(coverageOf([chapter('2019'), chapter('2021')])).toMatchObject({ state: 'available' })
+  })
+
+  it('counts what a publisher lets people read, and not what it has closed or what is somewhere else', () => {
+    const site = (number: string, access?: 'closed') => chapter(number, { id: `site-${number}`, externalUrl: `${PLUS}${number}`, ...(access ? { access } : {}) })
+    expect(coverageOf([site('1'), site('2')])).toMatchObject({ state: 'available', readable: 2 })
+    expect(coverageOf([site('1'), site('2', 'closed')])).toMatchObject({ state: 'partial', readable: 1, missing: 1 })
+    expect(coverageOf([chapter('1', { externalUrl: 'https://publisher.test/1' })])).toMatchObject({ state: 'metadata', missing: 1 })
+  })
+
+  it('goes on opening what has been downloaded', () => {
+    const saved = gone('2', { download: 'completed' })
+    expect([canOpen(saved), canOpen(gone('3')), isClosed({ versions: [saved] }), isClosed({ versions: [gone('3')] })]).toEqual([true, false, false, true])
+    expect(pickVersion([gone('2', { id: 'lost' }), saved])).toBe(saved)
+    expect(pickVersion([gone('2')])).toBeNull()
+    expect(isGone({ versions: [gone('2'), chapter('2', { externalUrl: `${PLUS}2`, access: 'closed' })] })).toBe(false)
+  })
+
+  it('keeps the place of chapters that are gone', () => {
+    const list = [chapter('1', { read: true, readAt: 5 }), gone('2'), gone('3', { read: true, readAt: 6 }), chapter('4'), gone('5')]
+    expect(findNeighbours(list, list[0]!)).toMatchObject({ next: { number: '4' }, nextExternal: { number: '2' }, gap: 2 })
+    expect(findNeighbours(list, list[3]!)).toMatchObject({ previous: { number: '1' }, next: null, nextExternal: { number: '5', access: 'gone' } })
+    // What was read before it was taken down goes on counting.
+    expect(summariseProgress(list)).toMatchObject({ total: 3, read: 2, continueWith: { number: '4' } })
   })
 })
 

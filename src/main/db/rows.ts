@@ -2,6 +2,7 @@
 
 import { coverUrl, LOCAL_SOURCE } from '@shared/ids'
 import type {
+  Availability,
   Chapter,
   ChapterAccess,
   ContentRating,
@@ -65,6 +66,8 @@ export interface MangaRow {
   continue_label: string | null
   continue_progress: number
   continue_gap: number
+  availability: Availability | null
+  missing_count: number
   last_read_at: number | null
   last_chapter_at: number | null
   chapters_checked_at: number | null
@@ -84,6 +87,7 @@ export interface ChapterRow {
   page_count: number | null
   external_url: string | null
   access: ChapterAccess
+  unavailable: number
   uploaded_at: number | null
   position: number
   added_at: number
@@ -164,7 +168,9 @@ export function toCard(row: MangaRow, meta = effectiveMetadata(row)): MangaCard 
     inLibrary: row.in_library === 1,
     favourite: row.favourite === 1,
     libraryStatus: row.library_status,
+    availability: row.availability,
     totalCount: row.total_count,
+    missingCount: row.missing_count,
     readCount: row.read_count,
     unreadCount: Math.max(0, row.total_count - row.read_count),
     continueChapterId: row.continue_chapter_id,

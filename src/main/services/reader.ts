@@ -213,6 +213,10 @@ export class ReaderService {
       this.events.changed(['downloads', 'chapters', 'library'], [stored.chapter.mangaId])
     }
     if (isOfficial(stored.chapter)) return OFFICIAL
+    if (stored.chapter.access === 'gone') {
+      const { sourceId } = splitId(chapterId)
+      throw new AppError('unavailable', `${this.sources.name(sourceId)} lists this chapter but doesn’t have its pages, and no other source offers it.`)
+    }
     if (stored.chapter.externalUrl) {
       throw new AppError('blocked', 'This chapter can only be read on the publisher’s website.')
     }

@@ -97,8 +97,9 @@ export function closedChapters(chapters: readonly Pick<Chapter, 'id' | 'number' 
   return closed
 }
 
-/** Where a chapter can be read, given whether its publisher has closed it. */
-export function accessOf(externalUrl: string | null, closed: boolean): ChapterAccess {
+/** Where a chapter can be read, given whether its publisher has closed it and whether its source has lost it. */
+export function accessOf(externalUrl: string | null, closed: boolean, unavailable = false): ChapterAccess {
+  if (unavailable) return 'gone'
   if (externalUrl === null) return 'pages'
   // Of some chapters MangaDex only knows the website, not the page.
   if (closed) return 'closed'

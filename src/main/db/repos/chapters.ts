@@ -49,12 +49,12 @@ export interface ChapterNews {
 
 /** Works out where every chapter of a series can be read, which for some depends on what else there is. */
 export function settleAccess(sql: Sql, mangaId: string): void {
-  const rows = sql.all<ChapterRow>(`SELECT * FROM chapters WHERE manga_id = ? AND (external_url IS NOT NULL OR access <> 'pages')`, mangaId)
+  const rows = sql.all<ChapterRow>(`SELECT * FROM chapters WHERE manga_id = ? AND (external_url IS NOT NULL OR unavailable = 1 OR access <> 'pages')`, mangaId)
   if (rows.length === 0) return
   const status = sql.value<MangaStatus>('SELECT status FROM manga WHERE id = ?', mangaId)
   const closed = closedChapters(rows.map(toChapter), status === 'completed' || status === 'cancelled')
   for (const row of rows) {
-    const access = accessOf(row.external_url, closed.has(row.id))
+    const access = accessOf(row.external_url, closed.has(row.id), row.unavailable === 1)
     if (access !== row.access) sql.run('UPDATE chapters SET access = ? WHERE id = ?', access, row.id)
   }
 }
@@ -115,16 +115,20 @@ export class ChaptersRepo {
         if (seen.has(id)) continue
         seen.add(id)
         const before = known.get(id)
-        if (!before) added.push(id)
+        // A chapter whose pages have turned up is as good as a new one.
+        const appeared = before?.unavailable === 1 && !chapter.unavailable
+        if (!before || appeared) added.push(id)
         this.sql.run(
           `INSERT INTO chapters (id, manga_id, source_key, number, volume, title, language, groups, page_count,
-             external_url, uploaded_at, position, added_at)
+             external_url, uploaded_at, position, added_at, unavailable)
            VALUES (@id, @mangaId, @key, @number, @volume, @title, @language, @groups, @pageCount, @externalUrl,
-             @uploadedAt, @position, @now)
+             @uploadedAt, @position, @now, @unavailable)
            ON CONFLICT (id) DO UPDATE SET number = excluded.number, volume = excluded.volume, title = excluded.title,
              language = excluded.language, groups = excluded.groups,
              page_count = COALESCE(excluded.page_count, page_count), external_url = excluded.external_url,
-             uploaded_at = excluded.uploaded_at, position = excluded.position, missing = 0`,
+             uploaded_at = excluded.uploaded_at, position = excluded.position, missing = 0,
+             added_at = CASE WHEN unavailable > excluded.unavailable THEN excluded.added_at ELSE added_at END,
+             unavailable = excluded.unavailable`,
           {
             id,
             mangaId,
@@ -138,7 +142,8 @@ export class ChaptersRepo {
             externalUrl: chapter.externalUrl,
             uploadedAt: chapter.uploadedAt,
             position,
-            now
+            now,
+            unavailable: chapter.unavailable ? 1 : 0
           }
         )
         if (before?.page_count && (chapter.pageCount ?? 0) > before.page_count && growing.includes(chapter.key)) {

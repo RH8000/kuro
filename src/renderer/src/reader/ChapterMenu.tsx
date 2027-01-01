@@ -1,10 +1,10 @@
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { Bookmark, Check, ExternalLink, FileDown, Lock } from 'lucide-react'
+import { Bookmark, Check, CircleSlash, ExternalLink, FileDown, Lock } from 'lucide-react'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { canOpen, chapterName, groupChapters, isClosed, isOfficial, pickVersion, searchChapters } from '@shared/chapters'
+import { canOpen, chapterName, groupChapters, isClosed, isGone, isOfficial, pickVersion, searchChapters } from '@shared/chapters'
 import { formatRelative, plural } from '@shared/format'
 import type { Chapter, ReaderPayload } from '@shared/types'
-import { openWebsite } from '@/lib/actions'
+import { openWebsite, sayUnavailable } from '@/lib/actions'
 import { cn } from '@/lib/cn'
 import { SearchInput } from '@/ui/Field'
 
@@ -60,7 +60,8 @@ export function ChapterMenu({ payload, page, onOpen }: ChapterMenuProps) {
   }, [virtual])
 
   const choose = ({ chapter, version }: Row) => {
-    if (chapter.access === 'browser') void openWebsite(chapter.externalUrl)
+    if (isGone({ versions: [chapter] })) sayUnavailable(chapter)
+    else if (chapter.access === 'browser') void openWebsite(chapter.externalUrl)
     else onOpen(chapter.id, version && !isOfficial(chapter) ? page : undefined)
   }
 
@@ -78,8 +79,8 @@ export function ChapterMenu({ payload, page, onOpen }: ChapterMenuProps) {
             if (event.key === 'Enter' && text.trim() && rows[0]) choose(rows[0])
           }}
         />
-        <span title={closed ? `${plural(closed, 'more chapter')} ${closed === 1 ? 'isn’t' : 'aren’t'} free at the moment` : undefined} className="pr-1 text-xs text-faint tabular-nums">
-          {closed ? `${(groups.length - closed).toLocaleString('en')} free` : plural(groups.length, 'chapter')}
+        <span title={closed ? `${plural(closed, 'more chapter')} can’t be read at the moment` : undefined} className="pr-1 text-xs text-faint tabular-nums">
+          {closed ? `${(groups.length - closed).toLocaleString('en')} readable` : plural(groups.length, 'chapter')}
         </span>
       </div>
       <div ref={list} className="min-h-0 flex-1 overflow-y-auto p-1.5">
@@ -128,7 +129,9 @@ function ChapterRow({ row: { chapter, current, read, version }, onChoose }: { ro
       </span>
       {(chapter.bookmarked || chapter.pageBookmarks > 0) && <Bookmark size={14} className="shrink-0 fill-accent-soft text-accent-soft" />}
       {chapter.download === 'completed' && <FileDown size={15} className="shrink-0 text-success" />}
-      {chapter.access === 'closed' ? (
+      {isGone({ versions: [chapter] }) ? (
+        <CircleSlash size={14} aria-label="Can’t be read at the moment" className="shrink-0 text-faint" />
+      ) : chapter.access === 'closed' ? (
         <Lock size={14} aria-label="Not free at the moment" className="shrink-0 text-faint" />
       ) : chapter.access === 'browser' ? (
         <ExternalLink size={14} aria-label="On another website" className="shrink-0 text-faint" />

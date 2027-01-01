@@ -1,10 +1,10 @@
 /** Things that can be done to a series, shared by cards, menus, shortcuts and the details page. */
 
-import { canOpen } from '@shared/chapters'
+import { canOpen, chapterName } from '@shared/chapters'
 import { STATUS_LABELS } from '@shared/library-query'
 import { plural } from '@shared/format'
 import { publisherOf } from '@shared/publishers'
-import type { LibraryItem, LibraryStatus, MangaCard, MangaDetails, SourceInfo } from '@shared/types'
+import type { Chapter, LibraryItem, LibraryStatus, MangaCard, MangaDetails, SourceInfo } from '@shared/types'
 import { call } from './api'
 import { confirm } from './dialogs'
 import { skippedChapters } from './labels'
@@ -85,6 +85,11 @@ export async function startReading(card: Continuing): Promise<void> {
   // Someone who reads One Piece from the start must not land a thousand chapters later by accident.
   if (series?.continueGap && !(await confirm({ title: `Go on with ${series.continueLabel}?`, body: skippedChapters(series.continueGap), confirmLabel: 'Open it' }))) return
   navigation.read(chapterId)
+}
+
+/** Says why a chapter doesn't open, where a click on it can't do anything else. */
+export function sayUnavailable(chapter: Pick<Chapter, 'number' | 'volume' | 'title'>): void {
+  toast.info(`${chapterName(chapter)} can’t be read at the moment`, { body: 'It is listed, but no source Kuro may use has its pages. Kuro looks again from time to time.' })
 }
 
 /** Where the comics of a source are: a list of them, or the one it is about. */

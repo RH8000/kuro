@@ -1,4 +1,4 @@
-import { canOpen, chapterLabel, summariseProgress } from '@shared/chapters'
+import { canOpen, chapterLabel, coverageOf, summariseProgress } from '@shared/chapters'
 import { titleKey } from '@shared/filenames'
 import { LOCAL_SOURCE, makeId } from '@shared/ids'
 import type { ReaderSettings, TitlePreference } from '@shared/settings'
@@ -34,6 +34,8 @@ export type LibraryOverlay = Pick<
   | 'inLibrary'
   | 'favourite'
   | 'libraryStatus'
+  | 'availability'
+  | 'missingCount'
   | 'totalCount'
   | 'readCount'
   | 'unreadCount'
@@ -213,6 +215,8 @@ export class MangaRepo {
         inLibrary: card.inLibrary,
         favourite: card.favourite,
         libraryStatus: card.libraryStatus,
+        availability: card.availability,
+        missingCount: card.missingCount,
         totalCount: card.totalCount,
         readCount: card.readCount,
         unreadCount: card.unreadCount,
@@ -354,6 +358,11 @@ export class MangaRepo {
     this.sql.run('UPDATE manga SET chapters_checked_at = ?, latest_key = ? WHERE id = ?', this.now(), latestKey, id)
   }
 
+  /** The source of a series doesn't answer. What could be read before counts as down until the next look at it succeeds. */
+  setDown(id: string): void {
+    this.sql.run(`UPDATE manga SET availability = 'down' WHERE id = ? AND availability IN ('available', 'partial')`, id)
+  }
+
   touchRead(id: string): void {
     this.sql.run('UPDATE manga SET last_read_at = ? WHERE id = ?', this.now(), id)
   }
@@ -377,8 +386,8 @@ export class MangaRepo {
     })
   }
 
-  /** Refreshes the cached counters shown on cards. */
-  recount(ids: string[]): void {
+  /** Refreshes the cached counters shown on cards. `looked` says that the source has just listed the chapters. */
+  recount(ids: string[], looked = false): void {
     this.sql.transaction(() => {
       for (const id of ids) {
         const row = this.row(id)
@@ -391,7 +400,13 @@ export class MangaRepo {
             id
           )
           .filter((chapter) => languages.length === 0 || chapter.path !== null || languages.includes(chapter.language))
-        const progress = summariseProgress(chapters.map(toChapter), row.volume_order === 1)
+        const known = chapters.map(toChapter)
+        const volumeOrder = row.volume_order === 1
+        const progress = summariseProgress(known, volumeOrder)
+        // Files are all there is of a local series. Before the first look at a source, an empty list says nothing.
+        const coverage = row.source_id === LOCAL_SOURCE || (!looked && row.chapters_checked_at === null && known.length === 0) ? null : coverageOf(known, volumeOrder)
+        // Reading on from the cache doesn't mean that the source is back.
+        const availability = !looked && row.availability === 'down' ? row.availability : (coverage?.state ?? null)
         const next = progress.continueWith
         const fraction = next?.pageCount && next.page > 0 ? Math.min(1, (next.page + 1) / next.pageCount) : 0
         // The websites of publishers don't always say when a chapter came out. When Kuro heard of it is no substitute.
@@ -400,7 +415,8 @@ export class MangaRepo {
           .reduce((max, chapter) => Math.max(max, chapter.uploaded_at ?? (chapter.access === 'pages' ? chapter.added_at : 0)), 0)
         this.sql.run(
           `UPDATE manga SET total_count = ?, read_count = ?, downloaded_count = ?, continue_chapter_id = ?,
-             continue_label = ?, continue_progress = ?, continue_gap = ?, last_chapter_at = ? WHERE id = ?`,
+             continue_label = ?, continue_progress = ?, continue_gap = ?, last_chapter_at = ?, availability = ?,
+             missing_count = ? WHERE id = ?`,
           progress.total,
           progress.read,
           chapters.filter((chapter) => chapter.download_status === 'completed').length,
@@ -409,6 +425,8 @@ export class MangaRepo {
           fraction,
           progress.skipped,
           latest || null,
+          availability,
+          coverage?.missing ?? 0,
           id
         )
       }

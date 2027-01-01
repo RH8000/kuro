@@ -235,7 +235,8 @@ export class MangaDexSource implements SourceAdapter {
           'order[volume]': 'asc',
           'order[chapter]': 'asc',
           includeFutureUpdates: '0',
-          includeUnavailable: '0'
+          // Chapters that MangaDex had to take down. Without them, a series would look complete, or as if it had never been there.
+          includeUnavailable: '1'
         }),
         { signal }
       )
@@ -258,7 +259,7 @@ export class MangaDexSource implements SourceAdapter {
     if (groups.some((group) => blocked.has(group.id.toLowerCase())) || [...names, ...credits].some((name) => blocked.has(name.toLowerCase()))) {
       return null
     }
-    if (attributes.isUnavailable || (attributes.pages === 0 && !attributes.externalUrl)) return null
+    const unavailable = attributes.isUnavailable === true || (attributes.pages === 0 && !attributes.externalUrl)
     return {
       key: entity.id,
       number: attributes.chapter,
@@ -266,9 +267,10 @@ export class MangaDexSource implements SourceAdapter {
       title: attributes.title?.trim() || null,
       language: attributes.translatedLanguage,
       groups: credits,
-      pageCount: attributes.externalUrl ? null : attributes.pages,
+      pageCount: attributes.externalUrl || unavailable ? null : attributes.pages,
       externalUrl: attributes.externalUrl,
-      uploadedAt: Date.parse(attributes.readableAt ?? attributes.publishAt) || null
+      uploadedAt: Date.parse(attributes.readableAt ?? attributes.publishAt) || null,
+      ...(unavailable ? { unavailable } : {})
     }
   }
 

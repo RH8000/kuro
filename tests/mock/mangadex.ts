@@ -42,6 +42,8 @@ export interface MockChapter {
   pages: number
   externalUrl?: string | null
   publishedAt: string
+  /** Taken down. MangaDex goes on listing such chapters to whoever asks for them, and counts their languages. */
+  unavailable?: boolean
 }
 
 export interface MockManga {
@@ -164,7 +166,7 @@ export async function startMangaDex(library: MockManga[]): Promise<MangaDexMock>
       title: chapter.title ?? null,
       translatedLanguage: chapter.language,
       externalUrl: chapter.externalUrl ?? null,
-      isUnavailable: false,
+      isUnavailable: chapter.unavailable ?? false,
       publishAt: chapter.publishedAt,
       readableAt: chapter.publishedAt,
       pages: chapter.externalUrl ? 0 : chapter.pages
@@ -238,7 +240,9 @@ export async function startMangaDex(library: MockManga[]): Promise<MangaDexMock>
       if (!manga) return null
       if (parts[2] === 'feed') {
         const languages = query.getAll('translatedLanguage[]')
-        const chapters = manga.chapters.filter((chapter) => languages.length === 0 || languages.includes(chapter.language))
+        const chapters = manga.chapters.filter(
+          (chapter) => (languages.length === 0 || languages.includes(chapter.language)) && (!chapter.unavailable || query.get('includeUnavailable') === '1')
+        )
         return listing(chapters.map((chapter) => chapterEntity(manga, chapter)), query)
       }
       if (parts[2] === 'recommendation') {
@@ -265,7 +269,7 @@ export async function startMangaDex(library: MockManga[]): Promise<MangaDexMock>
     }
     if (path.startsWith('/at-home/server/')) {
       const found = findChapter(parts[2]!)
-      if (!found) return null
+      if (!found || found.chapter.unavailable) return null
       const names = (await Promise.all(Array.from({ length: found.chapter.pages }, (_, index) => pageOf(index)))).map((page) => page.name)
       return {
         body: { result: 'ok', baseUrl: `${server.url}/node`, chapter: { hash: found.chapter.id, data: names, dataSaver: names } }

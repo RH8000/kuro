@@ -105,6 +105,7 @@ export class DownloadManager {
     for (const chapter of chapters) {
       const { sourceId } = splitId(chapter.id)
       if (chapter.externalUrl) message ??= 'Some chapters are only available on the publisher’s website, so they were skipped.'
+      else if (chapter.access === 'gone') message ??= 'Some chapters can’t be read at the moment, so they were skipped.'
       else if (sourceId === LOCAL_SOURCE) message ??= 'Local files are already on this computer.'
       else if (!this.sources.get(sourceId).capabilities.includes('downloads')) {
         message ??= `${this.sources.name(sourceId)} does not allow downloads.`

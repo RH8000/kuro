@@ -83,6 +83,7 @@ describe('chapters that are no longer free', () => {
 
   it('decide with the address where a chapter can be read', () => {
     expect(accessOf(null, false)).toBe('pages')
+    expect(accessOf(null, false, true)).toBe('gone')
     expect(accessOf('https://publisher.test/1', false)).toBe('browser')
     // Kuro would not know what is open there.
     expect(accessOf(`${PLUS}/titles/100020`, false)).toBe('browser')

@@ -35,6 +35,7 @@ const chapter = z.object({
   groups: names,
   pageCount: z.number().int().min(0).max(100_000).nullable(),
   externalUrl: webAddress,
+  unavailable: z.boolean().optional(),
   uploadedAt: time,
   read: z.boolean(),
   readAt: time,
