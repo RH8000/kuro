@@ -95,6 +95,26 @@ it('lets in whoever has an invitation, by its link', async () => {
   expect(await stranger.page.getByText('Noa').count()).toBe(0)
 })
 
+it('takes a library along as a file', async () => {
+  const site = await openWebsite(await garden())
+  const visitor = await visit(site)
+  const { page, go, call } = visitor
+  await go('/')
+  await call('library.add', { id: GARDEN, status: 'reading' })
+  await go('/settings/files')
+  const row = page.locator('[data-setting]', { hasText: 'Series, progress, categories' })
+  const download = page.waitForEvent('download')
+  await row.getByRole('button', { name: 'Export' }).click()
+  const file = await (await download).path()
+  await call('library.remove', { ids: [GARDEN], deleteDownloads: false })
+  expect(await titles(visitor)).toEqual([])
+  const chooser = page.waitForEvent('filechooser')
+  await row.getByRole('button', { name: 'Import' }).click()
+  await (await chooser).setFiles(file)
+  await page.getByText('1 series brought over.').waitFor()
+  expect(await titles(visitor)).toEqual(['Quiet Garden'])
+})
+
 it('goes back one step at a time, the way a browser does', async () => {
   const visitor = await visit(await openWebsite(await garden()), 'phone')
   const { page, go } = visitor
