@@ -1,5 +1,25 @@
 # Test results
 
+## The website
+
+Tested on 2 January 2027 on one PC with Windows 11, in Microsoft Edge. Phones and tablets were imitated by the browser, with touch and their screen sizes.
+
+| Check | Result |
+| --- | --- |
+| Unit and integration tests, shared with the app | 602 of 602 passed |
+| The built website in a browser, with imitated sources | 34 of 34 passed |
+| The app in Electron, which shares the reader | 29 of 29 passed. One test had to be repeated, because another window had taken the focus. |
+| A list on GitHub that gained two entries, with the real sources | Within five minutes, xkcd could be read and `example.com` was marked as needing an adapter. |
+| Jujutsu Kaisen (Fan Colored), with the real MangaDex | Shown as not readable, because MangaDex has no pages for it. |
+| Controls of the reader on five screen sizes, in every reading mode, at every frame | None of them ever lay on a page. |
+| The steps of the `Dockerfile`, done by hand from a fresh copy | Installed, built and started |
+
+Not tested: Safari and Firefox, real phones, the container itself, Caddy with a real domain, the webhook from the real GitHub, and many people at once.
+
+## The app for Windows
+
+These are the results for the published version 1.0.0. Changes since then, such as the new reader controls and Immersion Mode, are not part of it.
+
 Kuro 1.0.0 for Windows x64, tested on 1 January 2027 on one PC with Windows 11 Pro x64 (build 26300), an HDR screen and a standard screen. Unless noted otherwise, the results are for the files in this release.
 
 ## Summary
