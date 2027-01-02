@@ -89,7 +89,7 @@ it('says plainly that a title can’t be read, and keeps its coloured edition ap
   await card.getByRole('button', { name: coloured.title.en }).click()
   await page.getByText('No chapter can be read at the moment').waitFor()
   expect(await page.getByRole('button', { name: 'Not readable' }).isDisabled()).toBe(true)
-  await page.getByText('None of the 2 chapters can be read at the moment.').waitFor()
+  await page.getByText('None of the 2 listed chapters can be read at the moment.').waitFor()
   await page.getByRole('button', { name: 'Show them' }).click()
   await page.getByRole('button', { name: 'Chapter 1, can’t be read at the moment' }).click()
   await page.getByText('It is listed, but no source Kuro may use has its pages').waitFor()

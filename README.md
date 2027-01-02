@@ -1,6 +1,13 @@
 # 黒 Kuro
 
-**Your manga. Your world.** · Windows x64 · v1.0.0 · RH8
+**Your manga. Your world.** · Website and Windows app · v1.0.0 · RH8
+
+Kuro is a manga reader that runs as a website or as an app for Windows. Both look and work alike.
+
+- **The website** needs nothing but a browser, on a computer, tablet or phone. Its server puts the titles of several sources into one catalogue and only calls readable what it has really opened. New sources come from one file, [`sources.json`](sources.json): add an address, and Kuro does the rest. [How to run it](docs/WEBSITE.md).
+- **The app** is described below. It keeps everything on your PC, and also reads your own files and comic servers.
+
+## The app for Windows
 
 Kuro is a desktop reader with a local SQLite library. No Kuro account is required. Its reader works with local comics, MangaDex-hosted chapters, six free comics, comic servers such as Komga, Kavita or calibre, and websites you add yourself. Free chapters of famous series such as One Piece, Jujutsu Kaisen and Dandadan open on their publisher’s own website, inside Kuro’s window. A separate set of browser links lets you look up titles on other sites.
 
@@ -117,7 +124,7 @@ No authorised third-party chapter feed was confirmed for these eight services. T
 
 - **Home and Discover.** Browse real provider charts, latest chapters, completed and new series or a random title. Official And Free has the famous series that MANGA MILLION gives chapters of away. Trending ranks recent additions by followers; Popular This Week ranks recently updated titles by followers. These are Kuro’s queries, not measured weekly view counts. Recommendations use local genre preferences, ratings, favourites and reading activity. Empty rows appear as data becomes available.
 - **Library.** Grid and list views, sorting and filters, favourites, statuses, collections, tags, ratings, notes, custom covers, multi-selection and context menus. Right-click a card for related actions. Chapter lists group translations and show publisher links, languages and scanlation groups.
-- **Reader.** Right-to-left, left-to-right, vertical, continuous and webtoon modes; single and double pages; landscape handling; fit, zoom, pan, brightness, contrast, grayscale, spacing, background and maximum width. Change settings per series or for all series. When right-to-left is your usual mode, comics that were not drawn that way open from left to right, unless you choose otherwise for the series. Long strips scroll instead of turning pages, even if only the shape of their pages gives them away. Move near an edge to reveal the controls. Use the page slider, chapter menu and optional next-chapter countdown.
+- **Reader.** The controls stand beside the page and never on it, and leave by themselves. **Immersion Mode** (**I**) shows nothing but the page on black, or on a colour of your choice. Right-to-left, left-to-right, vertical, continuous and webtoon modes; single and double pages; landscape handling; fit, zoom, pan, brightness, contrast, grayscale, spacing, background and maximum width. Change settings per series or for all series. When right-to-left is your usual mode, comics that were not drawn that way open from left to right, unless you choose otherwise for the series. Long strips scroll instead of turning pages, even if only the shape of their pages gives them away. Move near an edge to reveal the controls. Use the page slider, chapter menu and optional next-chapter countdown.
 - **Downloads.** Queue selected chapters, pause, resume, cancel or retry. Check speed, time estimates and disk usage. The default is two concurrent chapters. Use explicit downloads before travelling: cached images can be evicted. Choose a dedicated directory and avoid changing it during a transfer.
 - **Reading history and statistics.** Time counts on visible, loaded pages while Kuro is focused, until idle, lock or suspend. A page must remain visible for at least half a second and counts once per sitting. A day qualifies for a streak after a minute of reading or a completed chapter. Manual read marks are distinct from observed reading. View graphs, heatmaps, monthly summaries, authors, genres, ratings and goals.
 - **Profile and appearance.** A library has one profile, made when Kuro first opens. **Edit profile** on the Profile page changes your name, picture, colour and favourite genres and adds a few words about you. Your banner, showcase and goals are on the same page. Kuro Default, OLED, Midnight, Sakura, Crimson, Snow and Monochrome are built in. Edit or export a theme, configure typography, accent, scale, cards, sidebar, motion and homepage rows. Remap commands in **Settings → Keyboard Shortcuts**.
@@ -135,6 +142,7 @@ For merging, use library JSON export/import. It leaves out your own sources, whi
 
 ## Further reading
 
+- [The website](docs/WEBSITE.md): running it, its settings and the list of sources
 - [Source files](docs/SOURCES.md), for websites Kuro doesn’t understand by itself
 - [Development, integration setup and architecture](docs/DEVELOPMENT.md)
 - [SQLite schema](docs/schema.sql), generated from `src/main/db/migrations.ts` in the source archive

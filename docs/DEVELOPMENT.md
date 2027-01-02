@@ -40,6 +40,36 @@ npm.cmd run dist
 - Windows' Auto HDR goes by file name and takes any `Kuro.exe` for a game. On a PC with an HDR screen the greys then turn light and the purple turns pink, while screenshots taken inside the app still look right. The installer opts out for its own copy in `build/installer.nsh` and keeps a choice you have made in Windows. The portable version is packaged in a separate pass that names its program `Kuro-App.exe`, because it has a new folder every time. `win-unpacked/Kuro.exe` has neither. Avoiding DirectComposition also restores the colours, but halved the frame rate on a 240 Hz screen. The release checks compare the screen with the page.
 - `UPDATE_FEED_URL` in `src/shared/app-info.ts` is empty. To deploy updates, configure a controlled HTTPS generic publish location in the builder settings and the same URL in the application, generate metadata and publish the signed NSIS executable, block map and `latest.yml`. Also remove the line in `build/installer.nsh` that deletes `%LOCALAPPDATA%\kuro-updater`: the installer keeps a copy of itself there so that later updates download only what changed. Test an upgrade from the previous signed release before enabling the feed. Replace portable executables manually.
 
+## The website
+
+The website shares its interface and most of its services with the app. [WEBSITE.md](WEBSITE.md) is for whoever runs it; this is for whoever changes it.
+
+```powershell
+npm.cmd run dev:server    # builds the server and starts it on 8420
+npm.cmd run dev:web       # the pages on 5173, with changes at once
+npm.cmd run build:web     # dist/server and dist/web
+npm.cmd run test:web      # the built website in Microsoft Edge, with stand-ins for every source
+```
+
+- `__WEB__` is set while building, and `isWeb` in `lib/platform.ts` holds it. Use `__WEB__` itself around imports that only one of them should contain. Code for the website alone is in `src/web` (`@web`).
+- `src/shared/web-api.ts` is the contract between pages and server. The pages ask for the same things as in the app, through `src/web/bridge.ts` instead of the preload script.
+- To everybody's library, the shared catalogue is one more source, called `kuro` (`catalogue/source.ts`). Names of titles and chapters are kept in libraries, so they must never change: see `catalogue/refs.ts`.
+- The server's own network is out of bounds for every request, redirects included (`net.ts`). Don't fetch anything a visitor names.
+- `readOnly` data such as the catalogue can be rebuilt; `accounts.db` and `people/` can't. Their migrations follow the same rules as those of the app.
+
+| Path | Responsibility |
+| --- | --- |
+| `src/server/app.ts`, `http.ts`, `site.ts` | Requests, limits, headers and the files of the website. |
+| `src/server/accounts.ts`, `libraries.ts`, `moving.ts` | Guests, accounts and invitations; one library per person; bringing one over from the app. |
+| `src/server/registry/` | Reading `sources.json`, examining websites, and looking at them again. |
+| `src/server/sources/` | The adapters in use, and how well their websites answer. |
+| `src/server/catalogue/` | Lists of titles, matching and merging, looking at chapters, search, pages and covers. |
+| `src/web/` | What only the website has: signing in, administration, addresses and history, news from the server, phones. |
+
+### The reader
+
+`src/shared/reader-frame.ts` works out where controls and pages go, and is tested without a browser. Controls never lie on a page: where there is no margin, the page moves or shrinks first and the controls fade in after that. Everything that belongs to the controls carries `data-hud`, which `tests/web/reader.test.ts` uses to look at every frame.
+
 ## Code map
 
 | Path | Responsibility |

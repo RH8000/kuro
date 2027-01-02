@@ -212,7 +212,7 @@ function AvailabilityNote({ manga, source }: { manga: MangaDetails; /** Null whe
       CircleSlash,
       'No chapter can be read at the moment',
       missingCount > 0
-        ? `${source ?? 'The catalogue'} lists ${plural(missingCount, 'chapter')}${languages && ` in ${languages}`}, but the pages are on no source Kuro may use. Kuro looks again from time to time.`
+        ? `There ${missingCount === 1 ? 'is one chapter' : `are about ${missingCount.toLocaleString('en')} chapters`}${languages && ` in ${languages}`}, but no source Kuro may use has the pages. Kuro looks again from time to time.`
         : `${source ?? 'The catalogue'} knows the series but has no chapters${languages && ` in ${languages}`}.`
     ] as const,
     down: [CloudOff, source ? `${source} doesn’t answer at the moment` : 'None of its sources answers at the moment', 'Chapters may not open until that is over. Kuro keeps trying.'] as const,

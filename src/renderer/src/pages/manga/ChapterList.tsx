@@ -200,7 +200,7 @@ export function ChapterList({ manga, query }: { manga: MangaDetails; query: UseQ
  */
 function Unreadable({ count, free, all, onShow }: { count: number; free: boolean; all: boolean; onShow: () => void }) {
   const one = count === 1
-  const who = !all ? plural(count, 'more chapter') : one ? 'The only chapter' : `None of the ${count.toLocaleString('en')} chapters`
+  const who = !all ? plural(count, 'more chapter') : one ? 'The only chapter' : `None of the ${count.toLocaleString('en')} listed chapters`
   const nobody = all && !one
   const how = free ? (nobody ? 'is free' : one ? 'isn’t free' : 'aren’t free') : nobody ? 'can be read' : 'can’t be read'
   const Icon = free ? Lock : CircleSlash

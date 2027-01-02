@@ -31,7 +31,7 @@ const DAY = 24 * HOUR
 const FRESH = 2 * HOUR
 /** How long somebody may wait for a title nobody has looked at yet, and for news about one that is known. */
 const PATIENCE = { unknown: 12_000, proof: 4000, news: 2500, screen: 8000 }
-/** How long a search waits for the sources themselves, if nothing here bears the name. */
+/** How long a search waits for the sources themselves, the first time somebody looks for something. */
 const SEARCH_PATIENCE = 2500
 const SEARCH_AGE = HOUR
 const MAX_FOUND = 400
@@ -161,15 +161,10 @@ export class Catalogue {
 
   /** Every title that fits a text, in the order somebody should see them. */
   private async find(text: string, query: DiscoverQuery, reader: Reader): Promise<Edition[]> {
-    const look = () => this.named(text, query, reader)
-    let found = look()
-    // Somebody who knows what they are looking for should find it, even if nobody here has heard of it.
-    const isKnown = found.some(({ fit }) => fit >= 3)
+    // Somebody who knows what they are looking for should find it, and its other editions, even if nobody here has heard of them.
     const question = query.offset === 0 ? this.ask(text) : null
-    if (question && !isKnown) {
-      await within(SEARCH_PATIENCE, [question])
-      found = look()
-    }
+    if (question) await within(SEARCH_PATIENCE, [question])
+    const found = this.named(text, query, reader)
     if (found.length === 0) return this.misspelt(text, query, reader)
     return found.map(({ title }) => title)
   }
